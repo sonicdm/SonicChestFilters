@@ -15,9 +15,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="$(ValheimLibDir)\*.dll">
       <Private>false</Private>
     </Reference>
+    <EmbeddedResource Include="assets\pushpin.rgba" LogicalName="SonicChestFilters.assets.pushpin.rgba" />
+    <EmbeddedResource Include="assets\pushpin-muted.rgba" LogicalName="SonicChestFilters.assets.pushpin-muted.rgba" />
   </ItemGroup>
 
   <Target Name="ValidateValheimLibDir" BeforeTargets="ResolveReferences">

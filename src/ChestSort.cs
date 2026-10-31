@@ -8,12 +8,7 @@ namespace SonicChestFilters
 {
 	internal static class ChestSort
 	{
-		private static bool _reverse;
-
-		internal static void ResetSession()
-		{
-			_reverse = false;
-		}
+		internal static void ResetSession() { }
 
 		internal static void SortCurrent(InventoryGui gui)
 		{
@@ -46,51 +41,39 @@ namespace SonicChestFilters
 				return;
 			}
 
-			MergeStacks(inventory);
+			SortProfile profile = SortOptions.GetChestProfile();
+			if (profile.MergeStacks)
+				MergeStacks(inventory);
 			List<ItemDrop.ItemData> items = new List<ItemDrop.ItemData>(inventory.GetAllItems());
-			items.Sort(CompareItems);
-			if (_reverse)
-			{
-				items.Reverse();
-			}
-
 			int width = inventory.GetWidth();
+			int height = inventory.GetHeight();
+			HashSet<long> pinnedSlots = new HashSet<long>();
+			List<ItemDrop.ItemData> movable = new List<ItemDrop.ItemData>();
 			for (int i = 0; i < items.Count; i++)
 			{
-				items[i].m_gridPos = new Vector2i(i % width, i / width);
+				if (InventoryPins.IsPinned(items[i]))
+					pinnedSlots.Add(SlotKey(items[i].m_gridPos.x, items[i].m_gridPos.y));
+				else
+					movable.Add(items[i]);
+			}
+			movable.Sort((a, b) => SortOptions.Compare(a, b, profile));
+
+			int itemIndex = 0;
+			for (int y = 0; y < height && itemIndex < movable.Count; y++)
+			{
+				for (int x = 0; x < width && itemIndex < movable.Count; x++)
+				{
+					if (pinnedSlots.Contains(SlotKey(x, y)))
+						continue;
+					movable[itemIndex++].m_gridPos = new Vector2i(x, y);
+				}
 			}
 
 			GameAccess.Call(inventory, "Changed", true, false);
-			_reverse = !_reverse;
 			if (SonicChestFiltersPlugin.DebugEnabled)
 			{
-				SonicChestFiltersPlugin.Debug($"Sorted {items.Count} item stacks (reverse={_reverse}).");
+				SonicChestFiltersPlugin.Debug($"Sorted {items.Count} item stacks ({SortOptions.Describe(profile)}; merge={profile.MergeStacks}).");
 			}
-		}
-
-		private static int CompareItems(ItemDrop.ItemData a, ItemDrop.ItemData b)
-		{
-			int type = ((int)a.m_shared.m_itemType).CompareTo((int)b.m_shared.m_itemType);
-			if (type != 0)
-			{
-				return type;
-			}
-
-			string nameA = ItemMatch.GetLocalizedName(a.m_shared.m_name) ?? string.Empty;
-			string nameB = ItemMatch.GetLocalizedName(b.m_shared.m_name) ?? string.Empty;
-			int name = string.Compare(nameA, nameB, StringComparison.OrdinalIgnoreCase);
-			if (name != 0)
-			{
-				return name;
-			}
-
-			int quality = b.m_quality.CompareTo(a.m_quality);
-			if (quality != 0)
-			{
-				return quality;
-			}
-
-			return string.Compare(a.m_shared.m_name, b.m_shared.m_name, StringComparison.OrdinalIgnoreCase);
 		}
 
 		private static void MergeStacks(Inventory inventory)
@@ -103,6 +86,8 @@ namespace SonicChestFilters
 				for (int i = 0; i < items.Count && !merged; i++)
 				{
 					ItemDrop.ItemData target = items[i];
+					if (InventoryPins.IsPinned(target))
+						continue;
 					int max = target.m_shared.m_maxStackSize;
 					if (max <= 1 || target.m_stack >= max)
 					{
@@ -111,7 +96,7 @@ namespace SonicChestFilters
 					for (int j = i + 1; j < items.Count; j++)
 					{
 						ItemDrop.ItemData source = items[j];
-						if (!CanStackTogether(target, source))
+						if (InventoryPins.IsPinned(source) || !CanStackTogether(target, source))
 						{
 							continue;
 						}
@@ -135,7 +120,12 @@ namespace SonicChestFilters
 			while (merged);
 		}
 
-		private static bool CanStackTogether(ItemDrop.ItemData source, ItemDrop.ItemData target)
+		private static long SlotKey(int x, int y)
+		{
+			return ((long)y << 32) | (uint)x;
+		}
+
+		internal static bool CanStackTogether(ItemDrop.ItemData source, ItemDrop.ItemData target)
 		{
 			if (source == null || target == null || source.m_shared == null || target.m_shared == null)
 			{

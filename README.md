@@ -17,7 +17,11 @@ Valheim BepInEx mod for chest filter controls on nearby containers.
 
 - **Filter:** a live Jötunn Valheim-styled text box on the open chest. Occupied slots that do not match the query are hidden; empty slots stay usable for deposits. Matching uses `*` wildcards and substring search on localized names, tokens, and prefabs.
 - **Clear Filter:** shows every slot again and clears the box.
-- **Sort:** one button. Merges compatible stacks, then orders items by type, localized name, and quality. Click again to reverse. Requires chest ownership; does not sort while an item is being dragged.
+- **Sort:** separate Sort and Options controls for player and chest inventories. Options persist independently and support up to three sort fields, ascending/descending order, and optional chest stack merging. Requires chest ownership; does not sort while an item is being dragged.
+- **Sort fields:** category, localized name, subtype/skill, quality, weight, stack count, maximum stack, armor, food-first grouping, derived food focus, and food health, stamina, eitr, duration, or regeneration. Food focus groups foods by their strongest health/stamina/eitr stat; ties are grouped as balanced.
+- **Quick Stack:** deposits safe, stackable backpack items across eligible nearby chests, in nearest-first order. A chest must already contain a compatible stack for that item; Quick Stack fills its matching stacks and then uses empty slots in that same chest for the remainder. Items without a matching stack stay in the backpack. Hotbar, equipped, protected, favorited, and pinned player items are skipped. Receiving chests glow briefly.
+- **Restock:** tops up matching partial stacks in the safe backpack area from the currently open chest. Items must already have a stack in the backpack; hotbar, equipped, and protected extra slots are skipped.
+- **Pins:** click the small pin in an item’s upper-left corner to keep that item in its current slot during sorting. Pinned player items are also skipped by Quick Stack and Restock. Per-character pin lists are saved under `BepInEx/config/SonicChestFilters/Pins` and survive ScriptEngine reloads.
 - **Find items:** console/chat command `locate` glows nearby eligible chests (same matching rules as the filter). Examples: `locate Resin`, `locate` (held item), `locate clear`.
 
 When **Nearby Crafting Forked** is installed, this mod’s `locate` command is not registered. Use NCF’s `nearby` / `locate` instead. Filter and Sort still work.
@@ -39,6 +43,8 @@ Config groups:
 - `[General]` Enabled, AutoReloadConfig, DebugLogging
 - `[Containers]` range and eligibility used by item locate
 - `[UI]` EnableFilterBox, EnableSortButton
+- `[Chest Sorting]` Primary, Secondary, Descending, MergeStacks
+- `[Player Sorting]` Primary, Secondary, Descending
 - `[Item Locate]` Enabled, MaxHighlights, DurationSeconds, GlowColor (`Enabled` is ignored while Nearby Crafting Forked is loaded)
 
 ## Installation
@@ -86,16 +92,9 @@ Build against a local folder of Valheim / BepInEx managed DLLs. Pass that folder
 
 ## Release (developers)
 
-GitHub-hosted Actions **cannot** compile this mod (Valheim `Managed` DLLs stay local). Releases are cut from your machine:
-
 1. Bump `PluginVersion`, csproj `<Version>`, and `manifest.json` `version_number` together.
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`.
-3. Package locally (`.\package.ps1`), then publish:
+3. Run `docs/test-matrix.md` in-game (ScriptEngine + ValheimMCP) and mark every check `pass`.
+4. Tag with `.\release.ps1` (validates matrix, packages, pushes `vX.Y.Z`).
 
-```powershell
-.\release.ps1 -SkipPackage   # use existing dist\SonicChestFilters-X.Y.Z.zip
-# or
-.\release.ps1                # package then release
-```
-
-`release.ps1` validates versions, tags `vX.Y.Z`, pushes, and creates a GitHub Release whose body is the matching CHANGELOG section, with the Thunderstore zip attached. The `Release` workflow on tag push refreshes those notes if the tag lands first.
+`publish.yml` on the tag re-verifies build/tests/matrix, uploads Hexium and Thunderstore, and writes the GitHub Release notes from `CHANGELOG.md`.

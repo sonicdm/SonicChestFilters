@@ -10,19 +10,37 @@ namespace SonicChestFilters
 	{
 		private const string FilterRootName = "SonicChestFilters_Root";
 
-		private const float ToolbarHeight = 44f;
+		private const float ToolbarHeight = 0f;
+
+		private const float FilterPaneHeight = 78f;
 
 		private static GameObject _root;
 
 		private static Button _clearButton;
+		private static Button _applyButton;
+
+		private static Button _filterButton;
+
+		private static Button _sortButton;
+
+		private static Button _sortOptionsButton;
+
+		private static Button _quickStackButton;
+
+		private static Button _restockButton;
+
+		private static GameObject _filterPane;
+
+		private static GameObject _sortOptionsPane;
 
 		private static InputField _filterInput;
 
-		private static string _lastFilterText = string.Empty;
 
 		private static Container _boundContainer;
 
 		private static bool _expanded;
+
+		private static bool _filterPaneExpanded;
 
 		internal static bool FilterFieldFocused =>
 			(Object)(object)_filterInput != (Object)null && _filterInput.isFocused;
@@ -67,21 +85,15 @@ namespace SonicChestFilters
 			RefreshClearButton();
 		}
 
-		internal static void Tick()
-		{
-			SyncFilterField();
-		}
-
 		internal static void ResetFilterText()
 		{
-			_lastFilterText = string.Empty;
 			ChestFilter.Clear();
 			if ((Object)(object)_filterInput != (Object)null)
 			{
 				_filterInput.SetTextWithoutNotify(string.Empty);
 			}
 			RefreshClearButton();
-			RefreshContainerGrid();
+			ChestFilter.Refresh();
 		}
 
 		internal static void DestroyControls()
@@ -107,56 +119,43 @@ namespace SonicChestFilters
 			rootRt.pivot = new Vector2(0.5f, 1f);
 			rootRt.sizeDelta = new Vector2(0f, ToolbarHeight);
 
-			const float filterWidth = 170f;
-			const float buttonWidth = 80f;
-			const float gap = 8f;
-			float x = 16f + filterWidth * 0.5f;
-			Vector2 childAnchor = new Vector2(0f, 0.5f);
+			const float buttonWidth = 64f;
+			Vector2 childAnchor = new Vector2(1f, 1f);
 
 			if (SonicChestFiltersPlugin.EnableFilterBox == null || SonicChestFiltersPlugin.EnableFilterBox.Value)
 			{
-				GameObject inputGo = GUIManager.Instance.CreateInputField(
+				GameObject filterGo = GUIManager.Instance.CreateButton(
+					text: "Filter",
 					parent: rootRt,
 					anchorMin: childAnchor,
 					anchorMax: childAnchor,
-					position: new Vector2(x, 0f),
-					contentType: InputField.ContentType.Standard,
-					placeholderText: ModLocalization.Translate(ModLocalization.FilterPlaceholder, "Filter..."),
-					fontSize: 16,
-					width: filterWidth,
-					height: 28f);
-				if ((Object)(object)inputGo != (Object)null)
-				{
-					inputGo.name = "SonicChestFilters_FilterField";
-					_filterInput = inputGo.GetComponent<InputField>();
-					if ((Object)(object)_filterInput != (Object)null)
-					{
-						_filterInput.characterLimit = 64;
-						_filterInput.SetTextWithoutNotify(string.Empty);
-						_filterInput.onValueChanged.AddListener(OnFilterChanged);
-						_filterInput.onEndEdit.AddListener(OnFilterChanged);
-					}
-					x += filterWidth * 0.5f + gap + buttonWidth * 0.5f;
-				}
-
-				GameObject clearGo = GUIManager.Instance.CreateButton(
-					text: ModLocalization.Translate(ModLocalization.Clear, "Clear"),
-					parent: rootRt,
-					anchorMin: childAnchor,
-					anchorMax: childAnchor,
-					position: new Vector2(x, 0f),
+					position: new Vector2(32f, -16f),
 					width: buttonWidth,
 					height: 28f);
-				if ((Object)(object)clearGo != (Object)null)
+				if ((Object)(object)filterGo != (Object)null)
 				{
-					clearGo.name = "SonicChestFilters_Clear";
-					_clearButton = clearGo.GetComponent<Button>();
-					if ((Object)(object)_clearButton != (Object)null)
-					{
-						_clearButton.onClick.AddListener(OnClearClicked);
-					}
-					x += buttonWidth + gap;
+					filterGo.name = "SonicChestFilters_FilterButton";
+					_filterButton = filterGo.GetComponent<Button>();
+					if ((Object)(object)_filterButton != (Object)null)
+						_filterButton.onClick.AddListener(ToggleFilterPane);
 				}
+				CreateFilterPane(rootRt);
+			}
+
+			GameObject optionsGo = GUIManager.Instance.CreateButton(
+				text: "Options",
+				parent: rootRt,
+				anchorMin: childAnchor,
+				anchorMax: childAnchor,
+				position: new Vector2(32f, -80f),
+				width: buttonWidth,
+				height: 28f);
+			if ((Object)(object)optionsGo != (Object)null)
+			{
+				optionsGo.name = "SonicChestFilters_SortOptionsButton";
+				_sortOptionsButton = optionsGo.GetComponent<Button>();
+				_sortOptionsButton?.onClick.AddListener(ToggleSortOptionsPane);
+				_sortOptionsPane = SortOptionsPanel.Create(rootRt, childAnchor, new Vector2(86f, -80f), true);
 			}
 
 			if (SonicChestFiltersPlugin.EnableSortButton == null || SonicChestFiltersPlugin.EnableSortButton.Value)
@@ -166,32 +165,180 @@ namespace SonicChestFilters
 					parent: rootRt,
 					anchorMin: childAnchor,
 					anchorMax: childAnchor,
-					position: new Vector2(x, 0f),
+					position: new Vector2(32f, -48f),
 					width: buttonWidth,
 					height: 28f);
 				if ((Object)(object)sortGo != (Object)null)
 				{
 					sortGo.name = "SonicChestFilters_Sort";
-					Button sortButton = sortGo.GetComponent<Button>();
-					if ((Object)(object)sortButton != (Object)null)
-					{
-						sortButton.onClick.AddListener(OnSortClicked);
-					}
+					_sortButton = sortGo.GetComponent<Button>();
+					if ((Object)(object)_sortButton != (Object)null)
+						_sortButton.onClick.AddListener(OnSortClicked);
 				}
 			}
 
-			_lastFilterText = string.Empty;
+			GameObject quickStackGo = GUIManager.Instance.CreateButton(
+				text: "Quick Stack",
+				parent: rootRt,
+				anchorMin: childAnchor,
+				anchorMax: childAnchor,
+				position: new Vector2(42f, -112f),
+				width: 84f,
+				height: 28f);
+			if ((Object)(object)quickStackGo != (Object)null)
+			{
+				quickStackGo.name = "SonicChestFilters_QuickStack";
+				_quickStackButton = quickStackGo.GetComponent<Button>();
+				_quickStackButton?.onClick.AddListener(OnQuickStackClicked);
+			}
+
+			GameObject restockGo = GUIManager.Instance.CreateButton(
+				text: "Restock",
+				parent: rootRt,
+				anchorMin: childAnchor,
+				anchorMax: childAnchor,
+				position: new Vector2(42f, -144f),
+				width: 84f,
+				height: 28f);
+			if ((Object)(object)restockGo != (Object)null)
+			{
+				restockGo.name = "SonicChestFilters_Restock";
+				_restockButton = restockGo.GetComponent<Button>();
+				_restockButton?.onClick.AddListener(OnRestockClicked);
+			}
+
 			ChestFilter.Clear();
 			ChestSort.ResetSession();
+		}
+
+		private static void CreateFilterPane(RectTransform parent)
+		{
+			_filterPane = GUIManager.Instance.CreateWoodpanel(
+				parent: parent,
+				anchorMin: new Vector2(1f, 1f),
+				anchorMax: new Vector2(1f, 1f),
+				position: new Vector2(68f, -16f),
+				width: 220f,
+				height: FilterPaneHeight,
+				draggable: false);
+			if ((Object)(object)_filterPane == (Object)null)
+				return;
+
+			_filterPane.name = "SonicChestFilters_FilterPane";
+			RectTransform paneRect = _filterPane.GetComponent<RectTransform>();
+			paneRect.pivot = new Vector2(0f, 1f);
+			RectTransform filterButtonRect = (Object)(object)_filterButton == (Object)null
+				? null
+				: _filterButton.GetComponent<RectTransform>();
+			if (!FilterPopupCanvas.MoveToFrontCanvas(_filterPane, filterButtonRect, new Vector2(4f, -14f)))
+				SonicChestFiltersPlugin.ModLogger?.LogWarning("Could not place the chest filter pane on Jötunn's front canvas.");
+
+			GameObject inputGo = GUIManager.Instance.CreateInputField(
+				parent: paneRect,
+				anchorMin: new Vector2(0.5f, 1f),
+				anchorMax: new Vector2(0.5f, 1f),
+				position: new Vector2(0f, -25f),
+				contentType: InputField.ContentType.Standard,
+				placeholderText: ModLocalization.Translate(ModLocalization.FilterPlaceholder, "Filter..."),
+				fontSize: 16,
+				width: 194f,
+				height: 28f);
+			if ((Object)(object)inputGo != (Object)null)
+			{
+				inputGo.name = "SonicChestFilters_FilterField";
+				_filterInput = inputGo.GetComponent<InputField>();
+				if ((Object)(object)_filterInput != (Object)null)
+				{
+					_filterInput.characterLimit = 64;
+					_filterInput.SetTextWithoutNotify(ChestFilter.Query);
+					_filterInput.onEndEdit.AddListener(ApplyFilterQuery);
+				}
+			}
+
+			GameObject clearGo = GUIManager.Instance.CreateButton(
+				text: ModLocalization.Translate(ModLocalization.Clear, "Clear"),
+				parent: paneRect,
+				anchorMin: new Vector2(0f, 0f),
+				anchorMax: new Vector2(0f, 0f),
+				position: new Vector2(48f, 17f),
+				width: 72f,
+				height: 28f);
+			if ((Object)(object)clearGo != (Object)null)
+			{
+				clearGo.name = "SonicChestFilters_Clear";
+				_clearButton = clearGo.GetComponent<Button>();
+				if ((Object)(object)_clearButton != (Object)null)
+					_clearButton.onClick.AddListener(OnClearClicked);
+			}
+
+			GameObject applyGo = GUIManager.Instance.CreateButton(
+				text: "Apply",
+				parent: paneRect,
+				anchorMin: new Vector2(0f, 0f),
+				anchorMax: new Vector2(0f, 0f),
+				position: new Vector2(137f, 17f),
+				width: 72f,
+				height: 28f);
+			if ((Object)(object)applyGo != (Object)null)
+			{
+				applyGo.name = "SonicChestFilters_Apply";
+				_applyButton = applyGo.GetComponent<Button>();
+				_applyButton?.onClick.AddListener(ApplyFilterFromButton);
+			}
+
+			_filterPane.SetActive(false);
+		}
+
+		private static void ToggleFilterPane()
+		{
+			if ((Object)(object)_filterPane == (Object)null)
+				return;
+
+			bool opening = !_filterPaneExpanded;
+			if (opening)
+				PlayerInventoryPanelUi.CloseAdvancedPane();
+			SetFilterPaneExpanded(opening);
+			_filterPane.SetActive(_filterPaneExpanded);
+			if (_filterPaneExpanded && (Object)(object)_sortOptionsPane != (Object)null)
+				_sortOptionsPane.SetActive(false);
+			if (_filterPaneExpanded)
+				_filterInput?.ActivateInputField();
+			else
+				_filterInput?.DeactivateInputField();
+		}
+
+		internal static void CloseFilterPane()
+		{
+			if ((Object)(object)_filterPane != (Object)null)
+				_filterPane.SetActive(false);
+			SetFilterPaneExpanded(false);
+			_filterInput?.DeactivateInputField();
+		}
+
+		private static void ToggleSortOptionsPane()
+		{
+			if ((Object)(object)_sortOptionsPane == (Object)null)
+				return;
+			if (_filterPaneExpanded)
+			{
+				SetFilterPaneExpanded(false);
+				_filterPane.SetActive(false);
+				_filterInput?.DeactivateInputField();
+			}
+			_sortOptionsPane.SetActive(!_sortOptionsPane.activeSelf);
+		}
+
+		private static void SetFilterPaneExpanded(bool expanded)
+		{
+			if (_filterPaneExpanded == expanded)
+				return;
+			_filterPaneExpanded = expanded;
 		}
 
 		private static void ApplyFrameLayout(InventoryGui gui)
 		{
 			if (!_expanded)
 			{
-				GrowDown(gui.m_container, ToolbarHeight);
-				GrowDown(FindBackground(gui.m_container), ToolbarHeight);
-				ShiftDown(GetGridShiftTarget(gui), ToolbarHeight);
 				_expanded = true;
 			}
 
@@ -206,9 +353,7 @@ namespace SonicChestFilters
 				return;
 			}
 
-			GrowDown(gui.m_container, -ToolbarHeight);
-			GrowDown(FindBackground(gui.m_container), -ToolbarHeight);
-			ShiftDown(GetGridShiftTarget(gui), -ToolbarHeight);
+			_filterPaneExpanded = false;
 			_expanded = false;
 		}
 
@@ -354,9 +499,20 @@ namespace SonicChestFilters
 
 		private static void DestroyWidgets()
 		{
+			_filterInput?.DeactivateInputField();
+			if ((Object)(object)_filterPane != (Object)null)
+				Object.Destroy(_filterPane);
 			_filterInput = null;
 			_clearButton = null;
-			_lastFilterText = string.Empty;
+			_applyButton = null;
+			_filterButton = null;
+			_sortButton = null;
+			_sortOptionsButton = null;
+			_quickStackButton = null;
+			_restockButton = null;
+			_filterPane = null;
+			_sortOptionsPane = null;
+			_filterPaneExpanded = false;
 			if ((Object)(object)_root != (Object)null)
 			{
 				Object.Destroy(_root);
@@ -364,42 +520,59 @@ namespace SonicChestFilters
 			}
 		}
 
-		private static void SyncFilterField()
-		{
-			if ((Object)(object)_filterInput == (Object)null)
-			{
-				return;
-			}
-			string text = _filterInput.text ?? string.Empty;
-			if (text == _lastFilterText)
-			{
-				return;
-			}
-			OnFilterChanged(text);
-		}
-
-		private static void OnFilterChanged(string text)
-		{
-			string value = text ?? string.Empty;
-			if (value == _lastFilterText)
-			{
-				return;
-			}
-			_lastFilterText = value;
-			ChestFilter.SetQuery(value);
-			RefreshClearButton();
-			RefreshContainerGrid();
-		}
-
 		private static void OnClearClicked()
 		{
 			ResetFilterText();
+		}
+
+		private static void ApplyFilterFromButton()
+		{
+			ApplyFilterQuery((Object)(object)_filterInput == (Object)null ? string.Empty : _filterInput.text);
+		}
+
+		private static void ApplyFilterQuery(string query)
+		{
+			query = query ?? string.Empty;
+			if (query == ChestFilter.Query)
+				return;
+
+			ChestFilter.SetQuery(query);
+			RefreshClearButton();
+			ChestFilter.Refresh();
 		}
 
 		private static void OnSortClicked()
 		{
 			ChestSort.SortCurrent(InventoryGui.instance);
 			RefreshContainerGrid();
+		}
+
+		private static void OnQuickStackClicked()
+		{
+			if (ChestTransferActions.QuickStack(InventoryGui.instance, out int movedCount, out string reason))
+			{
+				SonicChestFiltersPlugin.ModLogger?.LogInfo((object)(movedCount > 0
+					? "Quick stacked " + movedCount + " items into nearby chests."
+					: reason));
+				RefreshPlayerGrid();
+				RefreshContainerGrid();
+				return;
+			}
+			SonicChestFiltersPlugin.ModLogger?.LogWarning((object)reason);
+		}
+
+		private static void OnRestockClicked()
+		{
+			if (ChestTransferActions.Restock(InventoryGui.instance, out int movedCount, out string reason))
+			{
+				SonicChestFiltersPlugin.ModLogger?.LogInfo((object)(movedCount > 0
+					? "Restocked " + movedCount + " items into matching backpack stacks."
+					: reason));
+				RefreshPlayerGrid();
+				RefreshContainerGrid();
+				return;
+			}
+			SonicChestFiltersPlugin.ModLogger?.LogWarning((object)reason);
 		}
 
 		private static void RefreshClearButton()
@@ -429,6 +602,20 @@ namespace SonicChestFilters
 				return;
 			}
 
+			ItemDrop.ItemData dragItem = GameAccess.Get<ItemDrop.ItemData>(gui, "m_dragItem");
+			grid.UpdateInventory(inventory, Player.m_localPlayer, dragItem);
+		}
+
+		private static void RefreshPlayerGrid()
+		{
+			InventoryGui gui = InventoryGui.instance;
+			InventoryGrid grid = GameAccess.Get<InventoryGrid>(gui, "m_playerGrid");
+			if ((Object)(object)gui == (Object)null || (Object)(object)grid == (Object)null ||
+				(Object)(object)Player.m_localPlayer == (Object)null)
+				return;
+			Inventory inventory = Player.m_localPlayer.GetInventory();
+			if (inventory == null)
+				return;
 			ItemDrop.ItemData dragItem = GameAccess.Get<ItemDrop.ItemData>(gui, "m_dragItem");
 			grid.UpdateInventory(inventory, Player.m_localPlayer, dragItem);
 		}
@@ -469,25 +656,21 @@ namespace SonicChestFilters
 		{
 			InventoryGui gui = InventoryGui.instance;
 			InventoryGrid containerGrid = GameAccess.Get<InventoryGrid>(gui, "m_containerGrid");
-			if ((Object)(object)gui == (Object)null || (Object)(object)__instance != (Object)(object)containerGrid)
+			InventoryGrid playerGrid = GameAccess.Get<InventoryGrid>(gui, "m_playerGrid");
+			if ((Object)(object)gui == (Object)null)
 			{
 				return;
 			}
-			ChestFilter.ApplyToGrid(__instance, inventory);
+			InventoryPinUi.Apply(__instance, inventory);
+			if ((Object)(object)__instance == (Object)(object)containerGrid)
+			{
+				ChestFilter.ApplyToGrid(__instance, inventory);
+			}
+			else if ((Object)(object)__instance == (Object)(object)playerGrid)
+			{
+				PlayerInventoryFilter.ApplyToGrid(__instance, inventory);
+			}
 		}
 	}
 
-	[HarmonyPatch(typeof(Player), "TakeInput")]
-	internal static class Player_TakeInput_Patch
-	{
-		private static bool Prefix(ref bool __result)
-		{
-			if (!ChestPanelUi.FilterFieldFocused)
-			{
-				return true;
-			}
-			__result = false;
-			return false;
-		}
-	}
 }

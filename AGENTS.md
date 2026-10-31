@@ -30,8 +30,7 @@ Refresh that folder from:
 Override with `-LibDir` on `build.ps1` / `package.ps1` / `release.ps1`.
 
 - **Never** commit those DLLs or the Reqs folder.
-- **Never** expect GitHub-hosted Actions to compile this mod.
-- GitHub Actions only refreshes **release notes** from `CHANGELOG.md` on tag push (`.github/workflows/release.yml`). The Thunderstore zip is attached by the local `release.ps1`.
+- CI compiles against pinned public Valheim/Jötunn refs (`ci.yml`). Tag `publish.yml` uploads Hexium/Thunderstore after verify + all-pass `docs/test-matrix.md`.
 
 ## Build / package (session habits)
 
@@ -58,35 +57,34 @@ When shipping a new version, update **all** of these to the same `MAJOR.MINOR.PA
 3. `manifest.json` → `version_number`
 4. `README.md` → Version row in the Identity table
 5. `CHANGELOG.md` → new `## X.Y.Z` section at the top (this becomes the GitHub release body)
+6. `docs/test-matrix.md` → new version section with procedures copied and results reset to `pending`, then mark `pass` after the manual pass
 
 Working tree must be **clean** before `release.ps1` (commit first).
 
 ## Release flow (reproduce this)
 
-GitHub-hosted runners cannot build. Releases are cut **locally**:
-
 ```text
 1. Bump versions + write CHANGELOG ## X.Y.Z
-2. Commit and push to main (if needed)
-3. .\package.ps1                    # or use an existing zip
-4. .\release.ps1 -SkipPackage       # if zip already exists
-   # or: .\release.ps1             # package then release
+2. Run docs/test-matrix.md (ScriptEngine + ValheimMCP); mark all pass
+3. Commit and push to main (if needed)
+4. .\release.ps1                   # validates matrix, packages, tags, pushes
+5. Actions publish.yml verifies, uploads Hexium/Thunderstore, writes GitHub Release
 ```
 
 What `release.ps1` does:
 
 1. Validates version alignment (manifest / PluginVersion / csproj)
-2. Ensures `dist\SonicChestFilters-<ver>.zip` exists
-3. Extracts the matching `## <ver>` block from `CHANGELOG.md` for release notes
+2. Requires `docs/test-matrix.md` all-pass for that version
+3. Ensures `dist\SonicChestFilters-<ver>.zip` exists
 4. Creates annotated tag `v<ver>`, pushes branch + tag
-5. Creates or updates the GitHub Release and uploads the zip
+5. Leaves Hexium/Thunderstore upload and GitHub Release notes to Actions `publish.yml`
 
 Useful flags:
 
 ```powershell
 .\release.ps1 -DryRun          # validate + print only
 .\release.ps1 -SkipPackage     # use existing dist zip
-.\release.ps1 -SkipPush        # local tag only; print push/gh commands
+.\release.ps1 -SkipPush        # local tag only; print push commands
 ```
 
 Docs-only changes (README wording, etc.): **commit + push `main`**, do **not** cut a new release unless the user asks.

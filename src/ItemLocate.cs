@@ -50,7 +50,7 @@ namespace SonicChestFilters
 
 		internal static void Tick()
 		{
-			if (!IsActive || Active.Count == 0)
+			if (Active.Count == 0)
 			{
 				return;
 			}
@@ -69,6 +69,32 @@ namespace SonicChestFilters
 			{
 				Active[i].ApplyGlow(glow);
 			}
+		}
+
+		internal static void HighlightContainers(List<Container> containers)
+		{
+			ClearHighlights();
+			if (containers == null || containers.Count == 0)
+				return;
+
+			_baseGlow = ParseGlowColor(SonicChestFiltersPlugin.ItemLocateGlowColor?.Value);
+			float duration = SonicChestFiltersPlugin.ItemLocateDurationSeconds != null
+				? Mathf.Clamp(SonicChestFiltersPlugin.ItemLocateDurationSeconds.Value, 3f, 120f)
+				: 15f;
+			for (int i = 0; i < containers.Count; i++)
+			{
+				if ((Object)(object)containers[i] == (Object)null)
+					continue;
+				HighlightedChest highlight = HighlightedChest.TryCreate(containers[i]);
+				if (highlight != null)
+					Active.Add(highlight);
+			}
+			if (Active.Count == 0)
+				return;
+
+			_activeUntil = Time.realtimeSinceStartup + duration;
+			Tick();
+			SonicChestFiltersPlugin.Debug($"Quick Stack highlighted {Active.Count} receiving chest(s) for {duration:0.#} seconds.");
 		}
 
 		internal static void OnCommand(string[] args, Terminal context)

@@ -24,6 +24,8 @@ namespace SonicChestFilters
 
 		internal static ManualLogSource ModLogger;
 
+		internal static string PinDataDirectory { get; private set; }
+
 		internal static ConfigEntry<bool> Enabled;
 
 		internal static ConfigEntry<bool> AutoReloadConfig;
@@ -43,6 +45,11 @@ namespace SonicChestFilters
 		internal static ConfigEntry<bool> EnableFilterBox;
 
 		internal static ConfigEntry<bool> EnableSortButton;
+
+		internal static ConfigEntry<bool> EnablePinIcons;
+
+		internal static bool PinningEnabled =>
+			Enabled != null && Enabled.Value && EnablePinIcons != null && EnablePinIcons.Value;
 
 		internal static ConfigEntry<bool> ItemLocateEnabled;
 
@@ -87,6 +94,8 @@ namespace SonicChestFilters
 		private void Awake()
 		{
 			ModLogger = Logger;
+			InputFieldTestPanel.RegisterCommand();
+			PinDataDirectory = Path.Combine(Paths.ConfigPath, "SonicChestFilters");
 			Enabled = Config.Bind("General", "Enabled", true, "Enable Sonic Chest Filters.");
 			AutoReloadConfig = Config.Bind("General", "AutoReloadConfig", true, "Automatically reload this mod's config when the .cfg file changes on disk.");
 			DebugLogging = Config.Bind("General", "DebugLogging", false, "Write diagnostic information to BepInEx LogOutput.log.");
@@ -97,17 +106,16 @@ namespace SonicChestFilters
 			BalrondCompatibility = Config.Bind("Containers", "BalrondConstructions", true, "Recognize storage prefabs where Container and Piece are siblings under the same prefab root.");
 			EnableFilterBox = Config.Bind("UI", "EnableFilterBox", true, "Show a live Valheim text box on the open chest to filter visible items.");
 			EnableSortButton = Config.Bind("UI", "EnableSortButton", true, "Show a Sort button on the open chest.");
+			EnablePinIcons = Config.Bind("UI", "EnablePinIcons", true, "Enable item pinning, including pin controls and pinned-item sorting protection.");
+			Debug($"Item pinning {(PinningEnabled ? "enabled" : "disabled")} by config.");
 			ItemLocateEnabled = Config.Bind("Item Locate", "Enabled", true, "Enable the 'locate' console command. Ignored when Nearby Crafting Forked is loaded.");
 			ItemLocateMaxHighlights = Config.Bind("Item Locate", "MaxHighlights", 10, new ConfigDescription("Maximum chests to glow (nearest first).", (AcceptableValueBase)(object)new AcceptableValueRange<int>(1, 50), Array.Empty<object>()));
 			ItemLocateDurationSeconds = Config.Bind("Item Locate", "DurationSeconds", 15f, new ConfigDescription("How long chest glows last before auto-clear.", (AcceptableValueBase)(object)new AcceptableValueRange<float>(3f, 120f), Array.Empty<object>()));
 			ItemLocateGlowColor = Config.Bind("Item Locate", "GlowColor", "1,0.85,0.2", "Emission tint for highlighted chests as R,G,B in 0-1 range.");
+			SortOptions.Initialize(Config);
 
 			ModLocalization.Register();
 			DetectNearbyCraftingForked();
-			if (LocateIsActive)
-			{
-				ItemLocate.RegisterCommand();
-			}
 
 			ContainerRange.SettingChanged += OnContainerSettingChanged;
 			RequirePlayerPlacedContainer.SettingChanged += OnContainerSettingChanged;
@@ -141,6 +149,7 @@ namespace SonicChestFilters
 		private void Start()
 		{
 			DetectNearbyCraftingForked();
+			PlayerInventorySort.RegisterCommand();
 			if (LocateIsActive)
 			{
 				ItemLocate.RegisterCommand();
@@ -161,11 +170,7 @@ namespace SonicChestFilters
 		private void Update()
 		{
 			WatchConfigFileForChanges();
-			if (LocateIsActive)
-			{
-				ItemLocate.Tick();
-			}
-			ChestPanelUi.Tick();
+			ItemLocate.Tick();
 		}
 
 		private static void OnContainerSettingChanged(object sender, EventArgs e)
@@ -189,6 +194,7 @@ namespace SonicChestFilters
 			ChestFilter.Clear();
 			ChestSort.ResetSession();
 			ChestPanelUi.ResetFilterText();
+			PlayerInventoryPanelUi.DestroyControls();
 		}
 
 		internal static void Debug(string message)
@@ -299,6 +305,7 @@ namespace SonicChestFilters
 			}
 			ResetRuntimeState();
 			ChestPanelUi.DestroyControls();
+			PlayerInventoryPanelUi.DestroyControls();
 			_harmony?.UnpatchSelf();
 		}
 	}
