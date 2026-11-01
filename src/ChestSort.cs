@@ -47,25 +47,14 @@ namespace SonicChestFilters
 			List<ItemDrop.ItemData> items = new List<ItemDrop.ItemData>(inventory.GetAllItems());
 			int width = inventory.GetWidth();
 			int height = inventory.GetHeight();
-			HashSet<long> pinnedSlots = new HashSet<long>();
-			List<ItemDrop.ItemData> movable = new List<ItemDrop.ItemData>();
-			for (int i = 0; i < items.Count; i++)
-			{
-				if (InventoryPins.IsPinned(items[i]))
-					pinnedSlots.Add(SlotKey(items[i].m_gridPos.x, items[i].m_gridPos.y));
-				else
-					movable.Add(items[i]);
-			}
-			movable.Sort((a, b) => SortOptions.Compare(a, b, profile));
+			items.Sort((a, b) => SortOptions.Compare(a, b, profile));
 
 			int itemIndex = 0;
-			for (int y = 0; y < height && itemIndex < movable.Count; y++)
+			for (int y = 0; y < height && itemIndex < items.Count; y++)
 			{
-				for (int x = 0; x < width && itemIndex < movable.Count; x++)
+				for (int x = 0; x < width && itemIndex < items.Count; x++)
 				{
-					if (pinnedSlots.Contains(SlotKey(x, y)))
-						continue;
-					movable[itemIndex++].m_gridPos = new Vector2i(x, y);
+					items[itemIndex++].m_gridPos = new Vector2i(x, y);
 				}
 			}
 
@@ -86,8 +75,6 @@ namespace SonicChestFilters
 				for (int i = 0; i < items.Count && !merged; i++)
 				{
 					ItemDrop.ItemData target = items[i];
-					if (InventoryPins.IsPinned(target))
-						continue;
 					int max = target.m_shared.m_maxStackSize;
 					if (max <= 1 || target.m_stack >= max)
 					{
@@ -96,7 +83,7 @@ namespace SonicChestFilters
 					for (int j = i + 1; j < items.Count; j++)
 					{
 						ItemDrop.ItemData source = items[j];
-						if (InventoryPins.IsPinned(source) || !CanStackTogether(target, source))
+						if (!CanStackTogether(target, source))
 						{
 							continue;
 						}
@@ -118,11 +105,6 @@ namespace SonicChestFilters
 				}
 			}
 			while (merged);
-		}
-
-		private static long SlotKey(int x, int y)
-		{
-			return ((long)y << 32) | (uint)x;
 		}
 
 		internal static bool CanStackTogether(ItemDrop.ItemData source, ItemDrop.ItemData target)

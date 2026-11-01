@@ -121,6 +121,7 @@ namespace SonicChestFilters
 					return false;
 				}
 
+				InventoryPins.MigrateLegacyPlayerPins(inventory);
 				List<ItemDrop.ItemData> allItems = inventory.GetAllItems();
 				if (allItems == null)
 					return true;
@@ -128,7 +129,7 @@ namespace SonicChestFilters
 				{
 					ItemDrop.ItemData item = allItems[i];
 					if (item == null || item.m_equipped || item.m_gridPos.x < 0 || item.m_gridPos.x >= width ||
-						item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= lastRow || InventoryPins.IsPinned(item))
+						item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= lastRow || InventoryPins.IsPinned(inventory, item))
 						continue;
 					if (slotAdapter != null && (slotAdapter.IsSpecialSlot(item.m_gridPos.x, item.m_gridPos.y) ||
 						slotAdapter.IsSlotFavorited(item.m_gridPos.x, item.m_gridPos.y) ||
@@ -147,12 +148,16 @@ namespace SonicChestFilters
 			}
 		}
 
-		internal static bool CanPinItem(Inventory inventory, ItemDrop.ItemData item)
+		internal static bool CanPinSlot(Inventory inventory, int x, int y)
 		{
-			if (inventory == null || item == null || item.m_gridPos.x < 0 || item.m_gridPos.y < HotbarRows)
+			if (inventory == null || x < 0 || y < HotbarRows ||
+				!ReferenceEquals(inventory, Player.m_localPlayer == null ? null : Player.m_localPlayer.GetInventory()))
 				return false;
 			try
 			{
+				ItemDrop.ItemData item = inventory.GetItemAt(x, y);
+				if (item != null && item.m_equipped)
+					return false;
 				if (IsPluginLoaded(EquipmentAndQuickSlotsGuid))
 				{
 					SlotLayoutAdapter adapter = SlotLayoutAdapter.TryCreate(out _);
@@ -160,13 +165,14 @@ namespace SonicChestFilters
 						return false;
 					int width = Math.Min(inventory.GetWidth(), adapter.InventoryWidth);
 					int rows = Math.Min(inventory.GetHeight(), adapter.VisibleRows);
-					return item.m_gridPos.x < width && item.m_gridPos.y < rows &&
-						!adapter.IsSpecialSlot(item.m_gridPos.x, item.m_gridPos.y) && !adapter.IsItemInSlot(item);
+					return x < width && y < rows && !adapter.IsSpecialSlot(x, y) &&
+						!adapter.IsSlotFavorited(x, y) && (item == null ||
+							!adapter.IsItemInSlot(item) && !adapter.IsItemProtected(item));
 				}
 				if (TryGetLoadedSlotLayoutMod(out _))
 					return false;
-				return item.m_gridPos.x < Math.Min(inventory.GetWidth(), VanillaColumns) &&
-					item.m_gridPos.y < Math.Min(inventory.GetHeight(), VanillaRows);
+				return x < Math.Min(inventory.GetWidth(), VanillaColumns) &&
+					y < Math.Min(inventory.GetHeight(), VanillaRows);
 			}
 			catch
 			{
@@ -222,6 +228,7 @@ namespace SonicChestFilters
 				reason = "Player inventory is unavailable.";
 				return false;
 			}
+			InventoryPins.MigrateLegacyPlayerPins(inventory);
 
 			int inventoryWidth = inventory.GetWidth();
 			int gridHeight = inventory.GetHeight();
@@ -250,16 +257,14 @@ namespace SonicChestFilters
 
 			List<ItemDrop.ItemData> movable = new List<ItemDrop.ItemData>();
 			HashSet<long> occupiedProtectedSlots = new HashSet<long>();
-			if (slotAdapter != null)
+			for (int y = HotbarRows; y < sortEndRow; y++)
 			{
-				for (int y = HotbarRows; y < gridHeight; y++)
+				for (int x = 0; x < width; x++)
 				{
-					for (int x = 0; x < width; x++)
+					if (InventoryPins.IsSlotPinned(inventory, x, y) || (slotAdapter != null &&
+						(slotAdapter.IsSpecialSlot(x, y) || slotAdapter.IsSlotFavorited(x, y))))
 					{
-						if (slotAdapter.IsSpecialSlot(x, y) || slotAdapter.IsSlotFavorited(x, y))
-						{
-							occupiedProtectedSlots.Add(SlotKey(x, y));
-						}
+						occupiedProtectedSlots.Add(SlotKey(x, y));
 					}
 				}
 			}
@@ -272,7 +277,7 @@ namespace SonicChestFilters
 					continue;
 				}
 
-				bool protectedBySlotMod = InventoryPins.IsPinned(item) || (slotAdapter != null &&
+				bool protectedBySlotMod = InventoryPins.IsPinned(inventory, item) || (slotAdapter != null &&
 					(slotAdapter.IsItemInSlot(item) || slotAdapter.IsItemProtected(item)));
 				if (item.m_gridPos.x < 0 || item.m_gridPos.x >= width ||
 					item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= sortEndRow ||

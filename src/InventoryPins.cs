@@ -19,42 +19,47 @@ namespace SonicChestFilters
 
 		internal static bool IsPinned(ItemDrop.ItemData item)
 		{
-			if (!SonicChestFiltersPlugin.PinningEnabled)
+			Player player = Player.m_localPlayer;
+			Inventory inventory = (Object)(object)player == (Object)null ? null : player.GetInventory();
+			if (inventory == null || item == null ||
+				!ReferenceEquals(inventory.GetItemAt(item.m_gridPos.x, item.m_gridPos.y), item))
 				return false;
-			if (item == null || item.m_customData == null)
-				return false;
-			PinState state = GetActiveState();
-			if (state == null)
-				return false;
-			MigrateLegacyPin(item, state);
-			return item.m_customData.TryGetValue(ItemIdKey, out string id) && state.PinnedIds.Contains(id);
+			MigrateLegacyPlayerPins(inventory);
+			return IsSlotPinned(inventory, item.m_gridPos.x, item.m_gridPos.y);
 		}
 
-		internal static bool Toggle(ItemDrop.ItemData item)
+		internal static bool IsPinned(Inventory inventory, ItemDrop.ItemData item)
 		{
-			if (!SonicChestFiltersPlugin.PinningEnabled)
-				return false;
-			if (item == null || item.m_customData == null)
+			return item != null && IsSlotPinned(inventory, item.m_gridPos.x, item.m_gridPos.y);
+		}
+
+		internal static bool IsSlotPinned(Inventory inventory, int x, int y)
+		{
+			if (!SonicChestFiltersPlugin.PinningEnabled || !IsPlayerInventory(inventory))
 				return false;
 			PinState state = GetActiveState();
 			if (state == null)
 				return false;
-			MigrateLegacyPin(item, state);
-			string id;
-			if (!item.m_customData.TryGetValue(ItemIdKey, out id))
-			{
-				id = Guid.NewGuid().ToString("N");
-				item.m_customData[ItemIdKey] = id;
-			}
-			if (state.PinnedIds.Remove(id))
-			{
-				SaveState(state);
-				RemoveItemIdIfUnused(item, id);
+			return state.PinnedSlots.Contains(SlotKey(x, y));
+		}
+
+		internal static bool ToggleSlot(Inventory inventory, int x, int y)
+		{
+			if (!SonicChestFiltersPlugin.PinningEnabled || !IsPlayerInventory(inventory))
+				return IsSlotPinned(inventory, x, y);
+			PinState state = GetActiveState();
+			if (state == null)
 				return false;
+
+			long key = SlotKey(x, y);
+			if (!state.PinnedSlots.Remove(key))
+			{
+				if (!PlayerInventorySort.CanPinSlot(inventory, x, y))
+					return false;
+				state.PinnedSlots.Add(key);
 			}
-			state.PinnedIds.Add(id);
 			SaveState(state);
-			return true;
+			return state.PinnedSlots.Contains(key);
 		}
 
 		private static PinState GetActiveState()
@@ -82,34 +87,89 @@ namespace SonicChestFilters
 
 			string directory = Path.Combine(SonicChestFiltersPlugin.PinDataDirectory, "Pins");
 			string filePath = Path.Combine(directory, safeName + "-" + nameHash + ".pins");
-			HashSet<string> pinnedIds = new HashSet<string>(StringComparer.Ordinal);
+			HashSet<long> pinnedSlots = new HashSet<long>();
+			HashSet<string> legacyItemIds = new HashSet<string>(StringComparer.Ordinal);
 			try
 			{
 				if (File.Exists(filePath))
 					foreach (string line in File.ReadAllLines(filePath))
 						if (!string.IsNullOrWhiteSpace(line))
-							pinnedIds.Add(line.Trim());
+						{
+							string[] parts = line.Trim().Split('|');
+						if (parts.Length == 3 && parts[0] == "player" &&
+							int.TryParse(parts[1], out int x) && int.TryParse(parts[2], out int y))
+							pinnedSlots.Add(SlotKey(x, y));
+						else
+							legacyItemIds.Add(line.Trim());
+						}
 			}
 			catch (Exception ex)
 			{
 				SonicChestFiltersPlugin.ModLogger?.LogWarning("Could not load character pin data: " + ex.Message);
 			}
-			_activeState = new PinState(characterName, LegacyPinKeyPrefix + characterName, filePath, pinnedIds);
+			_activeState = new PinState(characterName, LegacyPinKeyPrefix + characterName, filePath, pinnedSlots, legacyItemIds);
 			return _activeState;
 		}
 
-		private static void MigrateLegacyPin(ItemDrop.ItemData item, PinState state)
+		internal static void MigrateLegacyPlayerPins(Inventory inventory)
 		{
-			if (!item.m_customData.TryGetValue(state.LegacyPinKey, out string value) || value != "1")
+			if (!SonicChestFiltersPlugin.PinningEnabled || !IsPlayerInventory(inventory))
 				return;
-			if (!item.m_customData.TryGetValue(ItemIdKey, out string id))
+
+			PinState state = GetActiveState();
+			if (state == null || state.LegacyMigrationComplete)
+				return;
+			bool changed = false;
+			bool inventoryChanged = false;
+			List<ItemDrop.ItemData> items = inventory.GetAllItems();
+			for (int i = 0; i < items.Count; i++)
 			{
-				id = Guid.NewGuid().ToString("N");
-				item.m_customData[ItemIdKey] = id;
+				ItemDrop.ItemData item = items[i];
+				if (item == null || item.m_customData == null)
+					continue;
+				bool wasPinned = item.m_customData.TryGetValue(state.LegacyPinKey, out string legacyValue) && legacyValue == "1";
+				if (item.m_customData.TryGetValue(ItemIdKey, out string id))
+					wasPinned |= state.LegacyItemIds.Remove(id);
+				if (wasPinned && PlayerInventorySort.CanPinSlot(inventory, item.m_gridPos.x, item.m_gridPos.y))
+					state.PinnedSlots.Add(SlotKey(item.m_gridPos.x, item.m_gridPos.y));
+				if (item.m_customData.Remove(ItemIdKey))
+					changed = inventoryChanged = true;
+				if (item.m_customData.Remove(state.LegacyPinKey))
+					changed = inventoryChanged = true;
 			}
-			state.PinnedIds.Add(id);
-			item.m_customData.Remove(state.LegacyPinKey);
-			SaveState(state);
+
+			// Chest item pins are intentionally discarded; pins now reserve player slots only.
+			if (state.LegacyItemIds.Count > 0)
+			{
+				state.LegacyItemIds.Clear();
+				changed = true;
+			}
+			state.LegacyMigrationComplete = true;
+			if (inventoryChanged)
+				GameAccess.Call(inventory, "Changed", true, false);
+			if (changed)
+				SaveState(state);
+		}
+
+		internal static void ClearLegacyItemPinData(Inventory inventory)
+		{
+			if (inventory == null)
+				return;
+			PinState state = GetActiveState();
+			if (state == null)
+				return;
+			bool changed = false;
+			List<ItemDrop.ItemData> items = inventory.GetAllItems();
+			for (int i = 0; i < items.Count; i++)
+			{
+				ItemDrop.ItemData item = items[i];
+				if (item == null || item.m_customData == null)
+					continue;
+				changed |= item.m_customData.Remove(ItemIdKey);
+				changed |= item.m_customData.Remove(state.LegacyPinKey);
+			}
+			if (changed)
+				GameAccess.Call(inventory, "Changed", true, false);
 		}
 
 		private static void SaveState(PinState state)
@@ -117,7 +177,13 @@ namespace SonicChestFilters
 			try
 			{
 				Directory.CreateDirectory(Path.GetDirectoryName(state.FilePath));
-				List<string> lines = new List<string>(state.PinnedIds);
+				List<string> lines = new List<string>(state.PinnedSlots.Count);
+				foreach (long key in state.PinnedSlots)
+				{
+					int x = (int)(uint)key;
+					int y = (int)(key >> 32);
+					lines.Add("player|" + x + "|" + y);
+				}
 				lines.Sort(StringComparer.Ordinal);
 				File.WriteAllLines(state.FilePath, lines.ToArray());
 			}
@@ -127,24 +193,16 @@ namespace SonicChestFilters
 			}
 		}
 
-		private static void RemoveItemIdIfUnused(ItemDrop.ItemData item, string id)
+		private static bool IsPlayerInventory(Inventory inventory)
 		{
-			try
-			{
-				string directory = Path.Combine(SonicChestFiltersPlugin.PinDataDirectory, "Pins");
-				if (Directory.Exists(directory))
-				{
-					string[] files = Directory.GetFiles(directory, "*.pins");
-					for (int i = 0; i < files.Length; i++)
-						if (Array.IndexOf(File.ReadAllLines(files[i]), id) >= 0)
-							return;
-				}
-				item.m_customData.Remove(ItemIdKey);
-			}
-			catch (Exception ex)
-			{
-				SonicChestFiltersPlugin.ModLogger?.LogWarning("Could not clean up item pin metadata: " + ex.Message);
-			}
+			Player player = Player.m_localPlayer;
+			return inventory != null && (Object)(object)player != (Object)null &&
+				ReferenceEquals(inventory, player.GetInventory());
+		}
+
+		private static long SlotKey(int x, int y)
+		{
+			return ((long)y << 32) | (uint)x;
 		}
 
 		private sealed class PinState
@@ -152,14 +210,18 @@ namespace SonicChestFilters
 			internal readonly string CharacterName;
 			internal readonly string LegacyPinKey;
 			internal readonly string FilePath;
-			internal readonly HashSet<string> PinnedIds;
+			internal readonly HashSet<long> PinnedSlots;
+			internal readonly HashSet<string> LegacyItemIds;
+			internal bool LegacyMigrationComplete;
 
-			internal PinState(string characterName, string legacyPinKey, string filePath, HashSet<string> pinnedIds)
+			internal PinState(string characterName, string legacyPinKey, string filePath,
+				HashSet<long> pinnedSlots, HashSet<string> legacyItemIds)
 			{
 				CharacterName = characterName;
 				LegacyPinKey = legacyPinKey;
 				FilePath = filePath;
-				PinnedIds = pinnedIds;
+				PinnedSlots = pinnedSlots;
+				LegacyItemIds = legacyItemIds;
 			}
 		}
 	}
@@ -185,7 +247,13 @@ namespace SonicChestFilters
 			List<InventoryElement> elements = GameAccess.Get<List<InventoryElement>>(grid, "m_elements");
 			if (elements == null)
 				return;
-			if (!SonicChestFiltersPlugin.PinningEnabled)
+			bool isPlayerInventory = (Object)(object)Player.m_localPlayer != (Object)null &&
+				ReferenceEquals(inventory, Player.m_localPlayer.GetInventory());
+			if (SonicChestFiltersPlugin.PinningEnabled && (Object)(object)Player.m_localPlayer != (Object)null)
+				InventoryPins.MigrateLegacyPlayerPins(Player.m_localPlayer.GetInventory());
+			if (SonicChestFiltersPlugin.PinningEnabled && !isPlayerInventory)
+				InventoryPins.ClearLegacyItemPinData(inventory);
+			if (!SonicChestFiltersPlugin.PinningEnabled || !isPlayerInventory)
 			{
 				for (int i = 0; i < elements.Count; i++)
 				{
@@ -199,8 +267,6 @@ namespace SonicChestFilters
 				return;
 			}
 
-			bool isPlayerInventory = (Object)(object)Player.m_localPlayer != (Object)null &&
-				inventory == Player.m_localPlayer.GetInventory();
 			for (int i = 0; i < elements.Count; i++)
 			{
 				InventoryElement element = elements[i];
@@ -208,7 +274,7 @@ namespace SonicChestFilters
 					continue;
 
 				ItemDrop.ItemData item = inventory.GetItemAt(element.Position.x, element.Position.y);
-				bool eligible = item != null && (!isPlayerInventory || PlayerInventorySort.CanPinItem(inventory, item));
+				bool eligible = PlayerInventorySort.CanPinSlot(inventory, element.Position.x, element.Position.y);
 				Transform existing = element.m_button.transform.Find(PinControlName);
 				if (!eligible)
 				{
@@ -234,7 +300,7 @@ namespace SonicChestFilters
 				if ((Object)(object)handler == (Object)null || (Object)(object)icon == (Object)null)
 					continue;
 
-			handler.Bind(item, icon);
+				handler.Bind(inventory, element.Position.x, element.Position.y, item, icon);
 			}
 		}
 
@@ -281,19 +347,48 @@ namespace SonicChestFilters
 			return PinSprites[index];
 		}
 	}
-	internal sealed class PinControlClickHandler : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
+	internal sealed class PinControlClickHandler : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
+		IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 	{
-		private ItemDrop.ItemData _item;
+		private Inventory _inventory;
 		private Image _icon;
+		private int _x;
+		private int _y;
+		private bool _hasItem;
+		private bool _pinned;
+		private bool _hovered;
 
-		internal void Bind(ItemDrop.ItemData item, Image icon)
+		internal void Bind(Inventory inventory, int x, int y, ItemDrop.ItemData item, Image icon)
 		{
-			_item = item;
+			_inventory = inventory;
 			_icon = icon;
-			bool pinned = InventoryPins.IsPinned(item);
-			_icon.sprite = InventoryPinUi.GetPinSprite(pinned);
+			_x = x;
+			_y = y;
+			_hasItem = item != null;
+			_pinned = InventoryPins.IsSlotPinned(inventory, x, y);
+			RefreshVisual();
+		}
+
+		private void RefreshVisual()
+		{
+			if ((Object)(object)_icon == (Object)null)
+				return;
+			_icon.sprite = InventoryPinUi.GetPinSprite(_pinned);
 			_icon.preserveAspect = true;
-			_icon.color = Color.white;
+			float alpha = _pinned || _hasItem ? 1f : (_hovered ? 0.72f : 0f);
+			_icon.color = new Color(1f, 1f, 1f, alpha);
+		}
+
+		public void OnPointerEnter(PointerEventData eventData)
+		{
+			_hovered = true;
+			RefreshVisual();
+		}
+
+		public void OnPointerExit(PointerEventData eventData)
+		{
+			_hovered = false;
+			RefreshVisual();
 		}
 
 		public void OnPointerDown(PointerEventData eventData)
@@ -312,7 +407,8 @@ namespace SonicChestFilters
 		{
 			if (eventData.button == PointerEventData.InputButton.Left)
 			{
-				_icon.sprite = InventoryPinUi.GetPinSprite(InventoryPins.Toggle(_item));
+				_pinned = InventoryPins.ToggleSlot(_inventory, _x, _y);
+				RefreshVisual();
 				return;
 			}
 			Forward(eventData, ExecuteEvents.pointerClickHandler);
