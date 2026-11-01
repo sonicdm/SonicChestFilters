@@ -275,7 +275,7 @@ namespace SonicChestFilters
 		{
 			if (PlayerInventorySort.TrySort(InventoryGui.instance, false, out string reason))
 			{
-				SonicChestFiltersPlugin.ModLogger?.LogInfo((object)"Sorted movable player backpack items from the inventory panel.");
+				SonicChestFiltersPlugin.Debug("Sorted movable player backpack items from the inventory panel.");
 				return;
 			}
 			SonicChestFiltersPlugin.ModLogger?.LogWarning((object)reason);

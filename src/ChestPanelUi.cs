@@ -562,9 +562,9 @@ namespace SonicChestFilters
 		{
 			if (ChestTransferActions.QuickStack(InventoryGui.instance, out int movedCount, out string reason))
 			{
-				SonicChestFiltersPlugin.ModLogger?.LogInfo((object)(movedCount > 0
+				SonicChestFiltersPlugin.Debug(movedCount > 0
 					? "Quick stacked " + movedCount + " items into nearby chests."
-					: reason));
+					: reason);
 				RefreshPlayerGrid();
 				RefreshContainerGrid();
 				return;
@@ -576,9 +576,9 @@ namespace SonicChestFilters
 		{
 			if (ChestTransferActions.Restock(InventoryGui.instance, out int movedCount, out string reason))
 			{
-				SonicChestFiltersPlugin.ModLogger?.LogInfo((object)(movedCount > 0
+				SonicChestFiltersPlugin.Debug(movedCount > 0
 					? "Restocked " + movedCount + " items into matching backpack stacks."
-					: reason));
+					: reason);
 				RefreshPlayerGrid();
 				RefreshContainerGrid();
 				return;
