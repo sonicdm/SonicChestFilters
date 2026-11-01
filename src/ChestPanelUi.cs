@@ -82,6 +82,8 @@ namespace SonicChestFilters
 			}
 
 			ApplyFrameLayout(gui);
+			if ((Object)(object)_filterPane == (Object)null && (Object)(object)_filterButton != (Object)null)
+				CreateFilterPane(_root.GetComponent<RectTransform>());
 			RefreshClearButton();
 		}
 
@@ -119,7 +121,7 @@ namespace SonicChestFilters
 			rootRt.pivot = new Vector2(0.5f, 1f);
 			rootRt.sizeDelta = new Vector2(0f, ToolbarHeight);
 
-			const float buttonWidth = 64f;
+			const float buttonWidth = 84f;
 			Vector2 childAnchor = new Vector2(1f, 1f);
 
 			if (SonicChestFiltersPlugin.EnableFilterBox == null || SonicChestFiltersPlugin.EnableFilterBox.Value)
@@ -129,7 +131,7 @@ namespace SonicChestFilters
 					parent: rootRt,
 					anchorMin: childAnchor,
 					anchorMax: childAnchor,
-					position: new Vector2(32f, -16f),
+					position: new Vector2(42f, -16f),
 					width: buttonWidth,
 					height: 28f);
 				if ((Object)(object)filterGo != (Object)null)
@@ -139,7 +141,6 @@ namespace SonicChestFilters
 					if ((Object)(object)_filterButton != (Object)null)
 						_filterButton.onClick.AddListener(ToggleFilterPane);
 				}
-				CreateFilterPane(rootRt);
 			}
 
 			GameObject optionsGo = GUIManager.Instance.CreateButton(
@@ -147,7 +148,7 @@ namespace SonicChestFilters
 				parent: rootRt,
 				anchorMin: childAnchor,
 				anchorMax: childAnchor,
-				position: new Vector2(32f, -80f),
+				position: new Vector2(42f, -80f),
 				width: buttonWidth,
 				height: 28f);
 			if ((Object)(object)optionsGo != (Object)null)
@@ -155,7 +156,7 @@ namespace SonicChestFilters
 				optionsGo.name = "SonicChestFilters_SortOptionsButton";
 				_sortOptionsButton = optionsGo.GetComponent<Button>();
 				_sortOptionsButton?.onClick.AddListener(ToggleSortOptionsPane);
-				_sortOptionsPane = SortOptionsPanel.Create(rootRt, childAnchor, new Vector2(86f, -80f), true);
+				_sortOptionsPane = SortOptionsPanel.Create(rootRt, childAnchor, new Vector2(86f, -80f), true, current);
 			}
 
 			if (SonicChestFiltersPlugin.EnableSortButton == null || SonicChestFiltersPlugin.EnableSortButton.Value)
@@ -165,7 +166,7 @@ namespace SonicChestFilters
 					parent: rootRt,
 					anchorMin: childAnchor,
 					anchorMax: childAnchor,
-					position: new Vector2(32f, -48f),
+					position: new Vector2(42f, -48f),
 					width: buttonWidth,
 					height: 28f);
 				if ((Object)(object)sortGo != (Object)null)
@@ -183,7 +184,7 @@ namespace SonicChestFilters
 				anchorMin: childAnchor,
 				anchorMax: childAnchor,
 				position: new Vector2(42f, -112f),
-				width: 84f,
+				width: buttonWidth,
 				height: 28f);
 			if ((Object)(object)quickStackGo != (Object)null)
 			{
@@ -198,7 +199,7 @@ namespace SonicChestFilters
 				anchorMin: childAnchor,
 				anchorMax: childAnchor,
 				position: new Vector2(42f, -144f),
-				width: 84f,
+				width: buttonWidth,
 				height: 28f);
 			if ((Object)(object)restockGo != (Object)null)
 			{
@@ -252,6 +253,7 @@ namespace SonicChestFilters
 					_filterInput.characterLimit = 64;
 					_filterInput.SetTextWithoutNotify(ChestFilter.Query);
 					_filterInput.onEndEdit.AddListener(ApplyFilterQuery);
+					inputGo.AddComponent<FilterInputFocusHandler>().Bind(_filterInput);
 				}
 			}
 
@@ -296,7 +298,13 @@ namespace SonicChestFilters
 
 			bool opening = !_filterPaneExpanded;
 			if (opening)
+			{
 				PlayerInventoryPanelUi.CloseAdvancedPane();
+				RectTransform filterButtonRect = (Object)(object)_filterButton == (Object)null
+					? null
+					: _filterButton.GetComponent<RectTransform>();
+				FilterPopupCanvas.MoveToFrontCanvas(_filterPane, filterButtonRect, new Vector2(4f, -14f));
+			}
 			SetFilterPaneExpanded(opening);
 			_filterPane.SetActive(_filterPaneExpanded);
 			if (_filterPaneExpanded && (Object)(object)_sortOptionsPane != (Object)null)
@@ -501,7 +509,10 @@ namespace SonicChestFilters
 		{
 			_filterInput?.DeactivateInputField();
 			if ((Object)(object)_filterPane != (Object)null)
+			{
+				_filterPane.SetActive(false);
 				Object.Destroy(_filterPane);
+			}
 			_filterInput = null;
 			_clearButton = null;
 			_applyButton = null;
@@ -641,6 +652,11 @@ namespace SonicChestFilters
 	[HarmonyPatch(typeof(InventoryGui), "CloseContainer")]
 	internal static class InventoryGui_CloseContainer_Patch
 	{
+		private static void Prefix()
+		{
+			ChestPanelUi.CloseFilterPane();
+		}
+
 		private static void Postfix(InventoryGui __instance)
 		{
 			ChestFilter.Clear();

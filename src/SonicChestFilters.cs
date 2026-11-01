@@ -196,6 +196,7 @@ namespace SonicChestFilters
 
 		internal static void ResetRuntimeState()
 		{
+			FilterInputBlocker.ReleaseAll();
 			NearbyContainers.InvalidateAll();
 			ItemLocate.ClearHighlights();
 			ChestFilter.Clear();

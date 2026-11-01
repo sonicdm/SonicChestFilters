@@ -9,6 +9,7 @@ namespace SonicChestFilters
 	internal static class PlayerInventoryPanelUi
 	{
 		private const string RootName = "SonicChestFilters_PlayerRoot";
+		private const float ToolbarButtonWidth = 84f;
 		private static GameObject _root;
 		private static GameObject _advancedPane;
 		private static GameObject _sortOptionsPane;
@@ -53,8 +54,8 @@ namespace SonicChestFilters
 				parent: rootRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
-				position: new Vector2(32f, -205f),
-				width: 64f,
+				position: new Vector2(42f, -205f),
+				width: ToolbarButtonWidth,
 				height: 28f);
 			if ((Object)(object)buttonGo == (Object)null)
 			{
@@ -71,8 +72,8 @@ namespace SonicChestFilters
 				parent: rootRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
-				position: new Vector2(32f, -237f),
-				width: 64f,
+				position: new Vector2(42f, -237f),
+				width: ToolbarButtonWidth,
 				height: 28f);
 			if ((Object)(object)sortGo != (Object)null)
 			{
@@ -86,8 +87,8 @@ namespace SonicChestFilters
 				parent: rootRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
-				position: new Vector2(32f, -269f),
-				width: 64f,
+				position: new Vector2(42f, -269f),
+				width: ToolbarButtonWidth,
 				height: 28f);
 			if ((Object)(object)optionsGo != (Object)null)
 			{
@@ -106,7 +107,12 @@ namespace SonicChestFilters
 		{
 			if ((Object)(object)_advancedPane != (Object)null)
 			{
+				_advancedPane.SetActive(false);
 				Object.Destroy(_advancedPane);
+			}
+			if ((Object)(object)_sortOptionsPane != (Object)null)
+			{
+				_sortOptionsPane.SetActive(false);
 			}
 			if ((Object)(object)_root != (Object)null)
 			{
@@ -163,6 +169,7 @@ namespace SonicChestFilters
 				{
 					_searchField.SetTextWithoutNotify(PlayerInventoryFilter.Query);
 					_searchField.onEndEdit.AddListener(ApplyQuery);
+					inputGo.AddComponent<FilterInputFocusHandler>().Bind(_searchField);
 				}
 			}
 
@@ -205,7 +212,13 @@ namespace SonicChestFilters
 			{
 				bool opening = !_advancedPane.activeSelf;
 				if (opening)
+				{
 					ChestPanelUi.CloseFilterPane();
+					RectTransform filterButtonRect = (Object)(object)_filterButton == (Object)null
+						? null
+						: _filterButton.GetComponent<RectTransform>();
+					FilterPopupCanvas.MoveToFrontCanvas(_advancedPane, filterButtonRect, new Vector2(-2f, -14f));
+				}
 				_advancedPane.SetActive(opening);
 				if (_advancedPane.activeSelf)
 				{
@@ -281,6 +294,12 @@ namespace SonicChestFilters
 	[HarmonyPatch(typeof(InventoryGui), "Hide")]
 	internal static class InventoryGui_Hide_PlayerControls_Patch
 	{
+		private static void Prefix()
+		{
+			PlayerInventoryPanelUi.CloseAdvancedPane();
+			ChestPanelUi.CloseFilterPane();
+		}
+
 		private static void Postfix()
 		{
 			PlayerInventoryPanelUi.DestroyControls();
