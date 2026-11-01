@@ -8,9 +8,9 @@ namespace SonicChestFilters
 {
 	internal static class SortOptionsPanel
 	{
-		internal static GameObject Create(RectTransform parent, Vector2 anchor, Vector2 position, bool chest)
+		internal static GameObject Create(RectTransform parent, Vector2 anchor, Vector2 position, bool chest, Container chestContainer = null)
 		{
-			SortProfile profile = chest ? SortOptions.GetChestProfile() : SortOptions.GetPlayerProfile();
+			SortProfile profile = chest ? SortOptions.GetChestProfile(chestContainer) : SortOptions.GetPlayerProfile();
 			float height = 208f;
 			GameObject panel = GUIManager.Instance.CreateWoodpanel(
 				parent: parent,
@@ -34,7 +34,7 @@ namespace SonicChestFilters
 			Toggle merge = CreateMergeToggle(panelRect);
 			Button reset = CreateButton(panelRect, new Vector2(0f, -180f), 196f);
 			if ((Object)(object)reset != (Object)null)
-				SetLabel(reset, "Reset defaults");
+				SetLabel(reset, chest ? "Reset this chest" : "Reset defaults");
 			if ((Object)(object)primary == (Object)null || (Object)(object)secondary == (Object)null ||
 				(Object)(object)tertiary == (Object)null ||
 				(Object)(object)direction == (Object)null || (Object)(object)merge == (Object)null ||
@@ -44,36 +44,36 @@ namespace SonicChestFilters
 				return null;
 			}
 
-			UpdateLabels(direction, chest);
+			UpdateLabels(direction, chest, chestContainer);
 			merge.SetIsOnWithoutNotify(SortOptions.MergeStacksEnabled);
 			primary.onValueChanged.AddListener(index =>
 			{
-				if (chest) SortOptions.SetChestPrimary(index); else SortOptions.SetPlayerPrimary(index);
+				if (chest) SortOptions.SetChestPrimary(chestContainer, index); else SortOptions.SetPlayerPrimary(index);
 			});
 			secondary.onValueChanged.AddListener(index =>
 			{
-				if (chest) SortOptions.SetChestSecondary(index); else SortOptions.SetPlayerSecondary(index);
+				if (chest) SortOptions.SetChestSecondary(chestContainer, index); else SortOptions.SetPlayerSecondary(index);
 			});
 			tertiary.onValueChanged.AddListener(index =>
 			{
-				if (chest) SortOptions.SetChestTertiary(index); else SortOptions.SetPlayerTertiary(index);
+				if (chest) SortOptions.SetChestTertiary(chestContainer, index); else SortOptions.SetPlayerTertiary(index);
 			});
 			direction.onClick.AddListener(() =>
 			{
-				if (chest) SortOptions.ToggleChestDescending(); else SortOptions.TogglePlayerDescending();
-				UpdateLabels(direction, chest);
+				if (chest) SortOptions.ToggleChestDescending(chestContainer); else SortOptions.TogglePlayerDescending();
+				UpdateLabels(direction, chest, chestContainer);
 			});
 			reset.onClick.AddListener(() =>
 			{
 				if (chest)
-					SortOptions.ResetChest();
+					SortOptions.ResetChest(chestContainer);
 				else
 					SortOptions.ResetPlayer();
-				SortProfile defaults = chest ? SortOptions.GetChestProfile() : SortOptions.GetPlayerProfile();
+				SortProfile defaults = chest ? SortOptions.GetChestProfile(chestContainer) : SortOptions.GetPlayerProfile();
 				primary.value = SortOptions.GetFieldOptionIndex(defaults.Primary);
 				secondary.value = SortOptions.GetFieldOptionIndex(defaults.Secondary);
 				tertiary.value = SortOptions.GetFieldOptionIndex(defaults.Tertiary);
-				UpdateLabels(direction, chest);
+				UpdateLabels(direction, chest, chestContainer);
 			});
 			merge.onValueChanged.AddListener(value => SortOptions.SetMergeStacksEnabled(value));
 
@@ -186,9 +186,9 @@ namespace SonicChestFilters
 			return toggle;
 		}
 
-		private static void UpdateLabels(Button direction, bool chest)
+		private static void UpdateLabels(Button direction, bool chest, Container chestContainer)
 		{
-			SortProfile profile = chest ? SortOptions.GetChestProfile() : SortOptions.GetPlayerProfile();
+			SortProfile profile = chest ? SortOptions.GetChestProfile(chestContainer) : SortOptions.GetPlayerProfile();
 			SetLabel(direction, profile.Descending ? "Order: Descending" : "Order: Ascending");
 		}
 

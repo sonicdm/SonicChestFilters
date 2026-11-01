@@ -77,7 +77,7 @@ namespace SonicChestFilters
 
 			if ((Object)(object)_root == (Object)null)
 			{
-				CreateToolbar(gui);
+				CreateToolbar(gui, current);
 				_boundContainer = current;
 			}
 
@@ -108,7 +108,7 @@ namespace SonicChestFilters
 			_boundContainer = null;
 		}
 
-		private static void CreateToolbar(InventoryGui gui)
+		private static void CreateToolbar(InventoryGui gui, Container current)
 		{
 			RectTransform container = gui.m_container;
 			_root = new GameObject(FilterRootName, typeof(RectTransform));

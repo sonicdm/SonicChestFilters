@@ -41,7 +41,7 @@ namespace SonicChestFilters
 				return;
 			}
 
-			SortProfile profile = SortOptions.GetChestProfile();
+			SortProfile profile = SortOptions.GetChestProfile(container);
 			if (profile.MergeStacks)
 				MergeStacks(inventory);
 			List<ItemDrop.ItemData> items = new List<ItemDrop.ItemData>(inventory.GetAllItems());

@@ -83,7 +83,16 @@ namespace SonicChestFilters
 			_playerDescending = config.Bind("Player Sorting", "Descending", false, "Sort player items in descending order.");
 		}
 
-		internal static SortProfile GetChestProfile()
+		internal static SortProfile GetChestProfile(Container chest)
+		{
+			SortProfile defaults = GetDefaultChestProfile();
+			string chestId = ChestSortProfileStore.GetChestId(chest);
+			SortProfile profile = ChestSortProfileStore.TryGet(chestId, out SortProfile saved) ? saved : defaults;
+			profile.MergeStacks = MergeStacksEnabled;
+			return profile;
+		}
+
+		private static SortProfile GetDefaultChestProfile()
 		{
 			return new SortProfile
 			{
@@ -107,7 +116,13 @@ namespace SonicChestFilters
 			};
 		}
 
-		internal static void ToggleChestDescending() => Toggle(_chestDescending);
+		internal static void ToggleChestDescending(Container chest)
+		{
+			SortProfile profile = GetChestProfile(chest);
+			profile.Descending = !profile.Descending;
+			SaveChestProfile(chest, profile);
+		}
+
 		internal static bool MergeStacksEnabled => _mergeStacks == null || _mergeStacks.Value;
 		internal static void SetMergeStacksEnabled(bool value) { if (_mergeStacks != null) _mergeStacks.Value = value; }
 		internal static void TogglePlayerDescending() => Toggle(_playerDescending);
@@ -125,19 +140,35 @@ namespace SonicChestFilters
 			return index >= 0 ? index : Array.IndexOf(SelectableFields, SortField.Name);
 		}
 
-		internal static void SetChestPrimary(int value) => SetFieldFromOption(_chestPrimary, value);
-		internal static void SetChestSecondary(int value) => SetFieldFromOption(_chestSecondary, value);
-		internal static void SetChestTertiary(int value) => SetFieldFromOption(_chestTertiary, value);
+		internal static bool IsSelectableField(SortField field) => Array.IndexOf(SelectableFields, field) >= 0;
+
+		internal static void SetChestPrimary(Container chest, int value) => SetChestField(chest, value, 0);
+		internal static void SetChestSecondary(Container chest, int value) => SetChestField(chest, value, 1);
+		internal static void SetChestTertiary(Container chest, int value) => SetChestField(chest, value, 2);
 		internal static void SetPlayerPrimary(int value) => SetFieldFromOption(_playerPrimary, value);
 		internal static void SetPlayerSecondary(int value) => SetFieldFromOption(_playerSecondary, value);
 		internal static void SetPlayerTertiary(int value) => SetFieldFromOption(_playerTertiary, value);
 
-		internal static void ResetChest()
+		internal static void ResetChest(Container chest)
 		{
-			SetField(_chestPrimary, SortField.Category);
-			SetField(_chestSecondary, SortField.Name);
-			SetField(_chestTertiary, SortField.None);
-			if (_chestDescending != null) _chestDescending.Value = false;
+			ChestSortProfileStore.Remove(ChestSortProfileStore.GetChestId(chest));
+		}
+
+		private static void SetChestField(Container chest, int optionIndex, int target)
+		{
+			if (optionIndex < 0 || optionIndex >= SelectableFields.Length)
+				return;
+			SortProfile profile = GetChestProfile(chest);
+			SortField selected = SelectableFields[optionIndex];
+			if (target == 0) profile.Primary = selected;
+			else if (target == 1) profile.Secondary = selected;
+			else profile.Tertiary = selected;
+			SaveChestProfile(chest, profile);
+		}
+
+		private static void SaveChestProfile(Container chest, SortProfile profile)
+		{
+			ChestSortProfileStore.Set(ChestSortProfileStore.GetChestId(chest), profile, GetDefaultChestProfile());
 		}
 
 		internal static void ResetPlayer()
