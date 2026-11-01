@@ -48,6 +48,8 @@ namespace SonicChestFilters
 
 		internal static ConfigEntry<bool> EnablePinIcons;
 
+		internal static ConfigEntry<bool> PreferPinnedStacks;
+
 		internal static bool PinningEnabled =>
 			Enabled != null && Enabled.Value && EnablePinIcons != null && EnablePinIcons.Value;
 
@@ -107,6 +109,11 @@ namespace SonicChestFilters
 			EnableFilterBox = Config.Bind("UI", "EnableFilterBox", true, "Show a live Valheim text box on the open chest to filter visible items.");
 			EnableSortButton = Config.Bind("UI", "EnableSortButton", true, "Show a Sort button on the open chest.");
 			EnablePinIcons = Config.Bind("UI", "EnablePinIcons", true, "Enable item pinning, including pin controls and pinned-item sorting protection.");
+			ConfigEntry<bool> legacyPreferPinnedRestockTargets = Config.Bind("Transfers", "PreferPinnedRestockTargets", true, "Legacy setting; use Sorting.PreferPinnedStacks instead.");
+			PreferPinnedStacks = Config.Bind("Sorting", "PreferPinnedStacks", legacyPreferPinnedRestockTargets.Value,
+				"Prefer pinned player stacks when merging on sort or restocking.");
+			Config.Remove(new ConfigDefinition("Transfers", "PreferPinnedRestockTargets"));
+			Config.Save();
 			Debug($"Item pinning {(PinningEnabled ? "enabled" : "disabled")} by config.");
 			ItemLocateEnabled = Config.Bind("Item Locate", "Enabled", true, "Enable the 'locate' console command. Ignored when Nearby Crafting Forked is loaded.");
 			ItemLocateMaxHighlights = Config.Bind("Item Locate", "MaxHighlights", 10, new ConfigDescription("Maximum chests to glow (nearest first).", (AcceptableValueBase)(object)new AcceptableValueRange<int>(1, 50), Array.Empty<object>()));

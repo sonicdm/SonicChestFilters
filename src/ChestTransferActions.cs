@@ -149,8 +149,15 @@ namespace SonicChestFilters
 				return false;
 
 			if (!PlayerInventorySort.TryGetMovableBackpackItems(playerInventory,
-				out List<ItemDrop.ItemData> playerItems, out reason))
+				out List<ItemDrop.ItemData> playerItems, out reason, includePinnedTargets: true))
 				return false;
+
+			if (SonicChestFiltersPlugin.PreferPinnedStacks == null ||
+				SonicChestFiltersPlugin.PreferPinnedStacks.Value)
+			{
+				playerItems.Sort((a, b) =>
+					InventoryPins.IsPinned(playerInventory, b).CompareTo(InventoryPins.IsPinned(playerInventory, a)));
+			}
 
 			for (int i = 0; i < playerItems.Count; i++)
 			{

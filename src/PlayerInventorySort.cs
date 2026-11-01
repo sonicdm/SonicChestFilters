@@ -84,7 +84,7 @@ namespace SonicChestFilters
 			}
 		}
 
-		internal static bool TryGetMovableBackpackItems(Inventory inventory, out List<ItemDrop.ItemData> items, out string reason)
+		internal static bool TryGetMovableBackpackItems(Inventory inventory, out List<ItemDrop.ItemData> items, out string reason, bool includePinnedTargets = false)
 		{
 			items = new List<ItemDrop.ItemData>();
 			reason = string.Empty;
@@ -129,7 +129,8 @@ namespace SonicChestFilters
 				{
 					ItemDrop.ItemData item = allItems[i];
 					if (item == null || item.m_equipped || item.m_gridPos.x < 0 || item.m_gridPos.x >= width ||
-						item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= lastRow || InventoryPins.IsPinned(inventory, item))
+						item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= lastRow ||
+						(InventoryPins.IsPinned(inventory, item) && !includePinnedTargets))
 						continue;
 					if (slotAdapter != null && (slotAdapter.IsSpecialSlot(item.m_gridPos.x, item.m_gridPos.y) ||
 						slotAdapter.IsSlotFavorited(item.m_gridPos.x, item.m_gridPos.y) ||
@@ -256,6 +257,7 @@ namespace SonicChestFilters
 			}
 
 			List<ItemDrop.ItemData> movable = new List<ItemDrop.ItemData>();
+			List<ItemDrop.ItemData> pinnedStackTargets = new List<ItemDrop.ItemData>();
 			HashSet<long> occupiedProtectedSlots = new HashSet<long>();
 			for (int y = HotbarRows; y < sortEndRow; y++)
 			{
@@ -277,13 +279,19 @@ namespace SonicChestFilters
 					continue;
 				}
 
-				bool protectedBySlotMod = InventoryPins.IsPinned(inventory, item) || (slotAdapter != null &&
-					(slotAdapter.IsItemInSlot(item) || slotAdapter.IsItemProtected(item)));
-				if (item.m_gridPos.x < 0 || item.m_gridPos.x >= width ||
-					item.m_gridPos.y < HotbarRows || item.m_gridPos.y >= sortEndRow ||
-					item.m_equipped || protectedBySlotMod)
+				bool inSortableBackpack = item.m_gridPos.x >= 0 && item.m_gridPos.x < width &&
+					item.m_gridPos.y >= HotbarRows && item.m_gridPos.y < sortEndRow;
+				bool protectedBySlotMod = slotAdapter != null &&
+					(slotAdapter.IsItemInSlot(item) || slotAdapter.IsItemProtected(item));
+				if (!inSortableBackpack || item.m_equipped || protectedBySlotMod)
 				{
 					occupiedProtectedSlots.Add(SlotKey(item.m_gridPos.x, item.m_gridPos.y));
+					continue;
+				}
+				if (InventoryPins.IsPinned(inventory, item))
+				{
+					occupiedProtectedSlots.Add(SlotKey(item.m_gridPos.x, item.m_gridPos.y));
+					pinnedStackTargets.Add(item);
 					continue;
 				}
 
@@ -291,7 +299,10 @@ namespace SonicChestFilters
 			}
 
 			SortProfile profile = SortOptions.GetPlayerProfile();
-			bool mergedStacks = profile.MergeStacks && MergeMovableStacks(inventory, movable);
+			bool preferPinnedStacks = SonicChestFiltersPlugin.PreferPinnedStacks == null ||
+				SonicChestFiltersPlugin.PreferPinnedStacks.Value;
+			bool mergedStacks = profile.MergeStacks && MergeMovableStacks(inventory, movable,
+				pinnedStackTargets, preferPinnedStacks);
 			if (movable.Count < 2)
 			{
 				if (mergedStacks)
@@ -348,9 +359,10 @@ namespace SonicChestFilters
 			return true;
 		}
 
-		private static bool MergeMovableStacks(Inventory inventory, List<ItemDrop.ItemData> movable)
+		private static bool MergeMovableStacks(Inventory inventory, List<ItemDrop.ItemData> movable,
+			List<ItemDrop.ItemData> pinnedTargets, bool preferPinnedTargets)
 		{
-			bool anyMerged = false;
+			bool anyMerged = preferPinnedTargets && MergeIntoPinnedTargets(inventory, pinnedTargets, movable);
 			bool merged;
 			do
 			{
@@ -380,6 +392,44 @@ namespace SonicChestFilters
 				}
 			}
 			while (merged);
+			if (!preferPinnedTargets)
+				anyMerged |= MergeIntoPinnedTargets(inventory, pinnedTargets, movable);
+			return anyMerged;
+		}
+
+		private static bool MergeIntoPinnedTargets(Inventory inventory, List<ItemDrop.ItemData> pinnedTargets,
+			List<ItemDrop.ItemData> movable)
+		{
+			bool anyMerged = false;
+			for (int i = 0; i < pinnedTargets.Count; i++)
+			{
+				ItemDrop.ItemData target = pinnedTargets[i];
+				if (target == null || target.m_shared == null || target.m_shared.m_maxStackSize <= target.m_stack)
+					continue;
+
+				int space = target.m_shared.m_maxStackSize - target.m_stack;
+				for (int j = 0; j < movable.Count && space > 0;)
+				{
+					ItemDrop.ItemData source = movable[j];
+					if (!ChestSort.CanStackTogether(target, source))
+					{
+						j++;
+						continue;
+					}
+
+					int move = Mathf.Min(space, source.m_stack);
+					target.m_stack += move;
+					source.m_stack -= move;
+					space -= move;
+					anyMerged = true;
+					if (source.m_stack <= 0)
+						inventory.RemoveItem(source);
+					if (source.m_stack <= 0)
+						movable.RemoveAt(j);
+					else
+						j++;
+				}
+			}
 			return anyMerged;
 		}
 
