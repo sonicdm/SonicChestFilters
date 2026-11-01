@@ -290,12 +290,15 @@ namespace SonicChestFilters
 				movable.Add(item);
 			}
 
+			SortProfile profile = SortOptions.GetPlayerProfile();
+			bool mergedStacks = profile.MergeStacks && MergeMovableStacks(inventory, movable);
 			if (movable.Count < 2)
 			{
+				if (mergedStacks)
+					GameAccess.Call(inventory, "Changed", true, false);
 				return true;
 			}
 
-			SortProfile profile = SortOptions.GetPlayerProfile();
 			if (reverse)
 				profile.Descending = !profile.Descending;
 			movable.Sort((a, b) => SortOptions.Compare(a, b, profile));
@@ -343,6 +346,41 @@ namespace SonicChestFilters
 			}
 
 			return true;
+		}
+
+		private static bool MergeMovableStacks(Inventory inventory, List<ItemDrop.ItemData> movable)
+		{
+			bool anyMerged = false;
+			bool merged;
+			do
+			{
+				merged = false;
+				for (int i = 0; i < movable.Count && !merged; i++)
+				{
+					ItemDrop.ItemData target = movable[i];
+					int max = target.m_shared == null ? 1 : target.m_shared.m_maxStackSize;
+					if (max <= 1 || target.m_stack >= max)
+						continue;
+					for (int j = i + 1; j < movable.Count; j++)
+					{
+						ItemDrop.ItemData source = movable[j];
+						if (!ChestSort.CanStackTogether(target, source))
+							continue;
+						int move = Mathf.Min(max - target.m_stack, source.m_stack);
+						target.m_stack += move;
+						source.m_stack -= move;
+						if (source.m_stack <= 0)
+						{
+							inventory.RemoveItem(source);
+							movable.RemoveAt(j);
+						}
+						merged = anyMerged = true;
+						break;
+					}
+				}
+			}
+			while (merged);
+			return anyMerged;
 		}
 
 		internal static bool IsDragging(InventoryGui gui)

@@ -60,7 +60,8 @@ namespace SonicChestFilters
 		private static ConfigEntry<int> _chestSecondary;
 		private static ConfigEntry<int> _chestTertiary;
 		private static ConfigEntry<bool> _chestDescending;
-		private static ConfigEntry<bool> _chestMergeStacks;
+		private static ConfigEntry<bool> _legacyChestMergeStacks;
+		private static ConfigEntry<bool> _mergeStacks;
 		private static ConfigEntry<int> _playerPrimary;
 		private static ConfigEntry<int> _playerSecondary;
 		private static ConfigEntry<int> _playerTertiary;
@@ -72,7 +73,10 @@ namespace SonicChestFilters
 			_chestSecondary = config.Bind("Chest Sorting", "Secondary", (int)SortField.Name, "Secondary chest sort field.");
 			_chestTertiary = config.Bind("Chest Sorting", "Tertiary", (int)SortField.None, "Optional third chest sort field.");
 			_chestDescending = config.Bind("Chest Sorting", "Descending", false, "Sort chest items in descending order.");
-			_chestMergeStacks = config.Bind("Chest Sorting", "MergeStacks", true, "Merge compatible chest stacks before sorting.");
+			_legacyChestMergeStacks = config.Bind("Chest Sorting", "MergeStacks", true, "Legacy setting; use Sorting.MergeStacks instead.");
+			_mergeStacks = config.Bind("Sorting", "MergeStacks", _legacyChestMergeStacks.Value, "Merge compatible stacks when sorting player inventory or chests.");
+			config.Remove(new ConfigDefinition("Chest Sorting", "MergeStacks"));
+			config.Save();
 			_playerPrimary = config.Bind("Player Sorting", "Primary", (int)SortField.Category, "Primary player inventory sort field.");
 			_playerSecondary = config.Bind("Player Sorting", "Secondary", (int)SortField.Name, "Secondary player inventory sort field.");
 			_playerTertiary = config.Bind("Player Sorting", "Tertiary", (int)SortField.None, "Optional third player sort field.");
@@ -87,7 +91,7 @@ namespace SonicChestFilters
 				Secondary = ReadField(_chestSecondary, SortField.Name),
 				Tertiary = ReadField(_chestTertiary, SortField.None),
 				Descending = _chestDescending != null && _chestDescending.Value,
-				MergeStacks = _chestMergeStacks == null || _chestMergeStacks.Value
+				MergeStacks = MergeStacksEnabled
 			};
 		}
 
@@ -99,12 +103,13 @@ namespace SonicChestFilters
 				Secondary = ReadField(_playerSecondary, SortField.Name),
 				Tertiary = ReadField(_playerTertiary, SortField.None),
 				Descending = _playerDescending != null && _playerDescending.Value,
-				MergeStacks = false
+				MergeStacks = MergeStacksEnabled
 			};
 		}
 
 		internal static void ToggleChestDescending() => Toggle(_chestDescending);
-		internal static void ToggleChestMergeStacks() => Toggle(_chestMergeStacks);
+		internal static bool MergeStacksEnabled => _mergeStacks == null || _mergeStacks.Value;
+		internal static void SetMergeStacksEnabled(bool value) { if (_mergeStacks != null) _mergeStacks.Value = value; }
 		internal static void TogglePlayerDescending() => Toggle(_playerDescending);
 		internal static List<string> GetFieldLabels()
 		{
@@ -133,7 +138,6 @@ namespace SonicChestFilters
 			SetField(_chestSecondary, SortField.Name);
 			SetField(_chestTertiary, SortField.None);
 			if (_chestDescending != null) _chestDescending.Value = false;
-			if (_chestMergeStacks != null) _chestMergeStacks.Value = true;
 		}
 
 		internal static void ResetPlayer()

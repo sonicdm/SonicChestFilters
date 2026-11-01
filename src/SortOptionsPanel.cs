@@ -11,7 +11,7 @@ namespace SonicChestFilters
 		internal static GameObject Create(RectTransform parent, Vector2 anchor, Vector2 position, bool chest)
 		{
 			SortProfile profile = chest ? SortOptions.GetChestProfile() : SortOptions.GetPlayerProfile();
-			float height = chest ? 208f : 178f;
+			float height = 208f;
 			GameObject panel = GUIManager.Instance.CreateWoodpanel(
 				parent: parent,
 				anchorMin: anchor,
@@ -31,20 +31,21 @@ namespace SonicChestFilters
 			Dropdown secondary = CreateDropdown(panelRect, new Vector2(0f, -56f), "Then: ", profile.Secondary);
 			Dropdown tertiary = CreateDropdown(panelRect, new Vector2(0f, -88f), "Then #2: ", profile.Tertiary);
 			Button direction = CreateButton(panelRect, new Vector2(0f, -120f), 196f);
-			Button merge = chest ? CreateButton(panelRect, new Vector2(0f, -150f), 196f) : null;
-			Button reset = CreateButton(panelRect, new Vector2(0f, chest ? -180f : -150f), 196f);
+			Toggle merge = CreateMergeToggle(panelRect);
+			Button reset = CreateButton(panelRect, new Vector2(0f, -180f), 196f);
 			if ((Object)(object)reset != (Object)null)
 				SetLabel(reset, "Reset defaults");
 			if ((Object)(object)primary == (Object)null || (Object)(object)secondary == (Object)null ||
 				(Object)(object)tertiary == (Object)null ||
-				(Object)(object)direction == (Object)null || (chest && (Object)(object)merge == (Object)null) ||
+				(Object)(object)direction == (Object)null || (Object)(object)merge == (Object)null ||
 				(Object)(object)reset == (Object)null)
 			{
 				Object.Destroy(panel);
 				return null;
 			}
 
-			UpdateLabels(direction, merge, chest);
+			UpdateLabels(direction, chest);
+			merge.SetIsOnWithoutNotify(SortOptions.MergeStacksEnabled);
 			primary.onValueChanged.AddListener(index =>
 			{
 				if (chest) SortOptions.SetChestPrimary(index); else SortOptions.SetPlayerPrimary(index);
@@ -60,7 +61,7 @@ namespace SonicChestFilters
 			direction.onClick.AddListener(() =>
 			{
 				if (chest) SortOptions.ToggleChestDescending(); else SortOptions.TogglePlayerDescending();
-				UpdateLabels(direction, merge, chest);
+				UpdateLabels(direction, chest);
 			});
 			reset.onClick.AddListener(() =>
 			{
@@ -72,16 +73,9 @@ namespace SonicChestFilters
 				primary.value = SortOptions.GetFieldOptionIndex(defaults.Primary);
 				secondary.value = SortOptions.GetFieldOptionIndex(defaults.Secondary);
 				tertiary.value = SortOptions.GetFieldOptionIndex(defaults.Tertiary);
-				UpdateLabels(direction, merge, chest);
+				UpdateLabels(direction, chest);
 			});
-			if (chest && (Object)(object)merge != (Object)null)
-			{
-				merge.onClick.AddListener(() =>
-				{
-					SortOptions.ToggleChestMergeStacks();
-					UpdateLabels(direction, merge, chest);
-				});
-			}
+			merge.onValueChanged.AddListener(value => SortOptions.SetMergeStacksEnabled(value));
 
 			panel.SetActive(false);
 			return panel;
@@ -127,12 +121,75 @@ namespace SonicChestFilters
 			return (Object)(object)buttonGo != (Object)null ? buttonGo.GetComponent<Button>() : null;
 		}
 
-		private static void UpdateLabels(Button direction, Button merge, bool chest)
+		private static Toggle CreateMergeToggle(RectTransform parent)
+		{
+			GameObject toggleGo = GUIManager.Instance.CreateToggle(parent, 22f, 22f);
+			if ((Object)(object)toggleGo == (Object)null)
+				return null;
+
+			toggleGo.name = "SonicChestFilters_MergeStacksToggle";
+			toggleGo.transform.SetParent(parent, false);
+			toggleGo.transform.localScale = Vector3.one;
+			RectTransform rect = toggleGo.GetComponent<RectTransform>();
+			rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+			rect.pivot = new Vector2(0.5f, 0.5f);
+			rect.anchoredPosition = new Vector2(25f, -150f);
+			rect.sizeDelta = new Vector2(22f, 22f);
+			RectTransform background = toggleGo.transform.Find("Background") as RectTransform;
+			if (background != null)
+			{
+				background.anchorMin = Vector2.zero;
+				background.anchorMax = Vector2.one;
+				background.offsetMin = Vector2.zero;
+				background.offsetMax = Vector2.zero;
+				RectTransform checkmark = background.Find("Checkmark") as RectTransform;
+				if (checkmark != null)
+				{
+					checkmark.anchorMin = Vector2.zero;
+					checkmark.anchorMax = Vector2.one;
+					checkmark.offsetMin = Vector2.zero;
+					checkmark.offsetMax = Vector2.zero;
+				}
+			}
+			Toggle toggle = toggleGo.GetComponent<Toggle>();
+			if ((Object)(object)toggle == (Object)null)
+				return null;
+			GUIManager.Instance.ApplyToogleStyle(toggle);
+			GameObject labelGo = GUIManager.Instance.CreateText(
+				text: "Stack on Sort",
+				parent: parent,
+				anchorMin: new Vector2(0.5f, 0.5f),
+				anchorMax: new Vector2(0.5f, 0.5f),
+				position: Vector2.zero,
+				font: GUIManager.Instance.AveriaSerifBold,
+				fontSize: 14,
+				color: Color.white,
+				outline: true,
+				outlineColor: Color.black,
+				width: 165f,
+				height: 24f,
+				addContentSizeFitter: false);
+			if ((Object)(object)labelGo != (Object)null)
+			{
+				labelGo.name = "SonicChestFilters_MergeStacksLabel";
+				labelGo.transform.SetParent(parent, false);
+				labelGo.transform.localScale = Vector3.one;
+				RectTransform labelRect = labelGo.GetComponent<RectTransform>();
+				labelRect.anchorMin = labelRect.anchorMax = new Vector2(0f, 1f);
+				labelRect.pivot = new Vector2(0f, 0.5f);
+				labelRect.anchoredPosition = new Vector2(43f, -150f);
+				labelRect.sizeDelta = new Vector2(160f, 24f);
+				Text label = labelGo.GetComponent<Text>();
+				if ((Object)(object)label != (Object)null)
+					label.alignment = TextAnchor.MiddleLeft;
+			}
+			return toggle;
+		}
+
+		private static void UpdateLabels(Button direction, bool chest)
 		{
 			SortProfile profile = chest ? SortOptions.GetChestProfile() : SortOptions.GetPlayerProfile();
 			SetLabel(direction, profile.Descending ? "Order: Descending" : "Order: Ascending");
-			if (chest && (Object)(object)merge != (Object)null)
-				SetLabel(merge, profile.MergeStacks ? "Merge stacks: On" : "Merge stacks: Off");
 		}
 
 		private static void SetLabel(Button button, string text)
