@@ -57,6 +57,24 @@ Procedures stay the same across versions. Copy this section forward for a new ve
 2. **Pass:** UI reflects the filter; excluded items behave as designed for deposit/view.
 3. **Fail:** filter UI does nothing.
 
+### R05 — Player sorting and pinned slots
+**Rule:** Player sorting leaves protected slots in place and Stack on Sort can merge into a pinned stack.
+1. Pin a backpack slot, sort with Stack on Sort enabled, and include a compatible unpinned partial stack.
+2. **Pass:** the pinned stack is filled first and stays in its slot; equipment, hotbar, and extra protected slots stay unchanged.
+3. **Fail:** a pinned item moves, is ignored as a merge target, or protected inventory changes.
+
+### R06 — Per-chest, per-world sort profiles
+**Rule:** Each chest keeps its own sort fields in the current world; reset clears its override.
+1. Choose different fields on two chests and reopen each. Reset one chest.
+2. **Pass:** both choices persist independently; reset returns only that chest to Category → Name → None.
+3. **Fail:** profiles leak between chests/worlds or reset changes another chest.
+
+### R07 — Restock pinned targets and preference
+**Rule:** Restock can fill pinned stacks, with pinned-first preference controlled by `[Sorting] PreferPinnedStacks`.
+1. Restock matching items from an open chest into a pinned partial stack. Toggle the preference and repeat with competing targets.
+2. **Pass:** pinned stacks accept items without moving slots; preference changes target priority for both Restock and Stack on Sort.
+3. **Fail:** pinned stacks cannot be filled or the preference has no effect.
+
 ## 1.0.2
 
 | ID | Check | Result | Notes |
@@ -68,3 +86,18 @@ Procedures stay the same across versions. Copy this section forward for a new ve
 | R02 | Localized UI strings | pending | |
 | R03 | Locate command ownership | pending | |
 | R04 | Chest filter behavior smoke | pending | |
+
+## 1.0.3
+
+| ID | Check | Result | Notes |
+| --- | --- | --- | --- |
+| S01 | BepInEx load line | pass | User confirmed the full in-game test pass; current build load checked in live log. |
+| S02 | No exception in Gale logs | pass | User confirmed the full in-game test pass; live log check showed no new mod exception. |
+| S03 | Config applies | pass | Config reload observed; user confirmed behavior. |
+| R01 | Filter focus without BlockInput spoof | pass | User confirmed the full in-game test pass. |
+| R02 | Localized UI strings | pass | User confirmed the full in-game test pass; no raw localization tokens reported. |
+| R03 | Locate command ownership | pass | User confirmed the full in-game test pass with the NCF compatibility path. |
+| R04 | Chest filter behavior smoke | pass | User confirmed the full in-game test pass. |
+| R05 | Player sorting and pinned slots | pass | User confirmed the full in-game test pass. |
+| R06 | Per-chest, per-world sort profiles | pass | User confirmed independent profiles and reset behavior. |
+| R07 | Restock pinned targets and preference | pass | User confirmed Restock and pinned stacking behavior. |

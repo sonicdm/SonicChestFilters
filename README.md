@@ -1,100 +1,37 @@
 # Sonic Chest Filters
 
-Valheim BepInEx mod for chest filter controls on nearby containers.
-
-## Identity
-
-| | |
-| --- | --- |
-| Author | SonicDM |
-| Plugin name | `Sonic Chest Filters` |
-| Plugin GUID | `com.sonicdm.valheim.sonicchestfilters` |
-| Assembly | `SonicChestFilters.dll` |
-| Version | `1.0.2` |
-| Config file | `BepInEx/config/com.sonicdm.valheim.sonicchestfilters.cfg` |
+Spend less time searching storage and rearranging your gear. Sonic Chest Filters adds quick search, safe sorting, and useful stack transfers to Valheim’s chest and player inventories—while keeping equipped gear, quick slots, and pinned items protected.
 
 ## Features
 
-- **Filter:** a live Jötunn Valheim-styled text box on the open chest. Occupied slots that do not match the query are hidden; empty slots stay usable for deposits. Matching uses `*` wildcards and substring search on localized names, tokens, and prefabs.
-- **Clear Filter:** shows every slot again and clears the box.
-- **Sort:** separate Sort and Options controls for player and chest inventories. Options persist independently and support up to three sort fields, ascending/descending order, and optional chest stack merging. Requires chest ownership; does not sort while an item is being dragged.
-- **Sort fields:** category, localized name, subtype/skill, quality, weight, stack count, maximum stack, armor, food-first grouping, derived food focus, and food health, stamina, eitr, duration, or regeneration. Food focus groups foods by their strongest health/stamina/eitr stat; ties are grouped as balanced.
-- **Quick Stack:** deposits safe, stackable backpack items across eligible nearby chests, in nearest-first order. A chest must already contain a compatible stack for that item; Quick Stack fills its matching stacks and then uses empty slots in that same chest for the remainder. Items without a matching stack stay in the backpack. Hotbar, equipped, protected, favorited, and pinned player items are skipped. Receiving chests glow briefly.
-- **Restock:** tops up matching partial stacks in the safe backpack area from the currently open chest. Items must already have a stack in the backpack; hotbar, equipped, and protected extra slots are skipped.
-- **Pins:** click the small pin in an item’s upper-left corner to keep that item in its current slot during sorting. Pinned player items are also skipped by Quick Stack and Restock. Per-character pin lists are saved under `BepInEx/config/SonicChestFilters/Pins` and survive ScriptEngine reloads.
-- **Find items:** console/chat command `locate` glows nearby eligible chests (same matching rules as the filter). Examples: `locate Resin`, `locate` (held item), `locate clear`.
+- **Find items fast.** Filter the open chest or your player inventory by item name. Matching works with localized names, item tokens, and partial text. The chest filter only hides non-matching items; it does not move or delete them.
+- **Sort the way you like.** Sort your backpack or a chest by category, name, food stats, armor, weight, stack size, and more. Choose up to three sort fields and ascending or descending order.
+- **Merge stacks while sorting.** Turn on **Stack on Sort** to combine compatible stacks before arranging them. For player inventory, movable stacks can fill a pinned stack without moving it from its slot.
+- **Give each chest its own sort setup.** Sort choices are saved per chest in the current world. Use **Reset this chest** to clear a chest’s saved choices. Player sort choices are saved separately.
+- **Quick Stack nearby.** Send items to nearby eligible chests that already hold a matching stack. Matching stacks fill first; remaining items can use empty slots in that same chest. Items without a match stay in your backpack, and receiving chests are highlighted briefly.
+- **Restock from the open chest.** Top up partial stacks in your backpack, including pinned stacks. Pinned stacks are preferred by default.
+- **Pin important items.** Click the 📌 in an item’s corner to keep that backpack slot in place when sorting. Pins are saved per character. Quick Stack leaves pinned items in your inventory.
+- **Locate nearby storage.** Use `locate Resin` to highlight eligible chests containing Resin, `locate` to search for the item you are holding, or `locate clear` to remove highlights.
 
-When **Nearby Crafting Forked** is installed, this mod’s `locate` command is not registered. Use NCF’s `nearby` / `locate` instead. Filter and Sort still work.
+## Getting started
 
-Filter is visual-only and resets when the chest is closed. Sort writes the new layout into the container inventory.
+Install **BepInExPack Valheim**, **Jötunn**, and **Sonic Chest Filters** through your mod manager. Open your inventory or a chest to use the Filter, Sort, Options, Quick Stack, and Restock controls.
 
-## Configuration
+Sorting a chest requires ownership and is unavailable while you are dragging an item. Player sorting leaves equipped gear, hotbar items, quick slots, protected slots, and pinned slots in place.
 
-The configuration file is generated at:
+When **Nearby Crafting Forked** is installed, use its `nearby` or `locate` command. Sonic Chest Filters skips registering its own `locate` command to avoid a conflict; its inventory and chest features continue to work.
 
-```text
-BepInEx/config/com.sonicdm.valheim.sonicchestfilters.cfg
-```
+## Settings
 
-Settings can also be changed through a compatible mod-config interface (for example Official BepInEx Configuration Manager).
+The config file is `BepInEx/config/com.sonicdm.valheim.sonicchestfilters.cfg`. Settings are also available through compatible configuration managers.
 
-Config groups:
+- **Stack on Sort** enables compatible stack merging for chest and player sorting.
+- **PreferPinnedStacks** fills pinned stacks first during Restock and Stack on Sort. It is enabled by default.
+- **DebugLogging** writes diagnostic details to the BepInEx log when enabled.
+- Item Locate settings control search range, eligible containers, highlight count, duration, and color.
 
-- `[General]` Enabled, AutoReloadConfig, DebugLogging
-- `[Containers]` range and eligibility used by item locate
-- `[UI]` EnableFilterBox, EnableSortButton
-- `[Chest Sorting]` Primary, Secondary, Descending, MergeStacks
-- `[Player Sorting]` Primary, Secondary, Descending
-- `[Item Locate]` Enabled, MaxHighlights, DurationSeconds, GlowColor (`Enabled` is ignored while Nearby Crafting Forked is loaded)
+Pins are stored per character under `BepInEx/config/SonicChestFilters/Pins`. Chest sort choices are stored per world in the same SonicChestFilters config folder.
 
-## Installation
+---
 
-### Mod manager (r2modman / Thunderstore)
-
-1. Install **Jötunn** (and BepInExPack) then **Sonic Chest Filters**, or import the local package into the profile.
-2. Launch once so the config file is created.
-
-Recommended r2modman plugin layout (same pattern as other managed mods):
-
-```text
-BepInEx/plugins/SonicDM-SonicChestFilters/
-  SonicChestFilters.dll
-  manifest.json
-  README.md
-  CHANGELOG.md
-  icon.png
-```
-
-### Manual
-
-1. Install BepInExPack for Valheim.
-2. Place `SonicChestFilters.dll` in `BepInEx/plugins/` (or a subfolder as above).
-
-## Credits
-
-- Author: **SonicDM**
-
-## Build (developers)
-
-Build against a local folder of Valheim / BepInEx managed DLLs. Pass that folder with `-LibDir` (do not commit those refs).
-
-```powershell
-.\build.ps1 -LibDir "path\to\ValheimRefs"
-.\build.ps1 -LibDir "path\to\ValheimRefs" -Package
-.\package.ps1 -LibDir "path\to\ValheimRefs"
-.\package.ps1 -SkipBuild
-```
-
-`package.ps1` builds a Thunderstore-compatible zip under `dist/` per [Thunderstore package docs](https://thunderstore.io/package/create/docs/):
-
-- `manifest.json`, `README.md`, `icon.png` (256×256), optional `CHANGELOG.md`, and `SonicChestFilters.dll` at the **zip root**
-- Validates manifest fields, UTF-8 readme, and icon dimensions before packing
-
-## Release (developers)
-
-1. Bump `PluginVersion`, csproj `<Version>`, and `manifest.json` `version_number` together.
-2. Add a `## X.Y.Z` section to `CHANGELOG.md`.
-3. Run `docs/test-matrix.md` in-game (ScriptEngine + ValheimMCP) and mark every check `pass`.
-4. Tag with `.\release.ps1` (validates matrix, packages, pushes `vX.Y.Z`).
-
-`publish.yml` on the tag re-verifies build/tests/matrix, uploads Hexium and Thunderstore, and writes the GitHub Release notes from `CHANGELOG.md`.
+**SonicDM** · Version **1.0.3**
