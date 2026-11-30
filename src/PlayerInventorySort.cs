@@ -19,6 +19,7 @@ namespace SonicChestFilters
 		private const int HotbarRows = 1;
 		private const int VanillaColumns = 8;
 		private const string EquipmentAndQuickSlotsGuid = "randyknapp.mods.equipmentandquickslots";
+		private const string ExtraSlotsGuid = "shudnal.ExtraSlots";
 
 		private static readonly HashSet<string> SlotLayoutPluginGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
@@ -96,22 +97,8 @@ namespace SonicChestFilters
 
 			try
 			{
-				SlotLayoutAdapter slotAdapter = null;
-				if (IsPluginLoaded(EquipmentAndQuickSlotsGuid))
-				{
-					slotAdapter = SlotLayoutAdapter.TryCreate(out reason);
-					if (slotAdapter == null || !slotAdapter.IsSlotApiReady())
-					{
-						if (string.IsNullOrEmpty(reason))
-							reason = "EquipmentAndQuickSlots slot layout is not ready; inventory transfer was skipped.";
-						return false;
-					}
-				}
-				else if (TryGetLoadedSlotLayoutMod(out string modName))
-				{
-					reason = "Inventory transfer is paused while " + modName + " is loaded so its extra slots stay untouched.";
+				if (!TryResolveSlotLayout("inventory transfer", out SlotLayoutAdapter slotAdapter, out reason))
 					return false;
-				}
 
 				int width = Math.Min(inventory.GetWidth(), slotAdapter == null ? VanillaColumns : slotAdapter.InventoryWidth);
 				int lastRow = Math.Min(inventory.GetHeight(), slotAdapter == null ? VanillaRows : slotAdapter.VisibleRows);
@@ -159,19 +146,16 @@ namespace SonicChestFilters
 				ItemDrop.ItemData item = inventory.GetItemAt(x, y);
 				if (item != null && item.m_equipped)
 					return false;
-				if (IsPluginLoaded(EquipmentAndQuickSlotsGuid))
+				if (!TryResolveSlotLayout("pinning", out SlotLayoutAdapter adapter, out _))
+					return false;
+				if (adapter != null)
 				{
-					SlotLayoutAdapter adapter = SlotLayoutAdapter.TryCreate(out _);
-					if (adapter == null || !adapter.IsSlotApiReady())
-						return false;
 					int width = Math.Min(inventory.GetWidth(), adapter.InventoryWidth);
 					int rows = Math.Min(inventory.GetHeight(), adapter.VisibleRows);
 					return x < width && y < rows && !adapter.IsSpecialSlot(x, y) &&
 						!adapter.IsSlotFavorited(x, y) && (item == null ||
 							!adapter.IsItemInSlot(item) && !adapter.IsItemProtected(item));
 				}
-				if (TryGetLoadedSlotLayoutMod(out _))
-					return false;
 				return x < Math.Min(inventory.GetWidth(), VanillaColumns) &&
 					y < Math.Min(inventory.GetHeight(), VanillaRows);
 			}
@@ -202,24 +186,8 @@ namespace SonicChestFilters
 				return false;
 			}
 
-			SlotLayoutAdapter slotAdapter = null;
-			if (IsPluginLoaded(EquipmentAndQuickSlotsGuid))
+			if (!TryResolveSlotLayout("player sorting", out SlotLayoutAdapter slotAdapter, out reason))
 			{
-				slotAdapter = SlotLayoutAdapter.TryCreate(out reason);
-				if (slotAdapter == null)
-				{
-					return false;
-				}
-
-				if (!slotAdapter.IsSlotApiReady())
-				{
-					reason = "EquipmentAndQuickSlots slot layout is not ready; player sorting was skipped.";
-					return false;
-				}
-			}
-			else if (TryGetLoadedSlotLayoutMod(out string modName))
-			{
-				reason = "Player sorting is paused while " + modName + " is loaded so its equipment and quick slots stay untouched.";
 				return false;
 			}
 
@@ -246,7 +214,7 @@ namespace SonicChestFilters
 			}
 
 			// Without an expansion adapter, stay inside the known vanilla grid.
-			// EquipmentAndQuickSlots exposes grid-slot and favorite protection APIs;
+			// EquipmentAndQuickSlots and ExtraSlots expose grid-slot protection APIs;
 			// with that verified adapter, ordinary extra backpack rows remain sortable.
 			int width = slotAdapter != null ? inventoryWidth : Math.Min(inventoryWidth, VanillaColumns);
 			int sortEndRow = slotAdapter != null ? height : Math.Min(height, VanillaRows);
@@ -444,6 +412,66 @@ namespace SonicChestFilters
 			return GameAccess.Get(gui, "m_dragItem") != null;
 		}
 
+		/// <summary>
+		/// Resolves the player-inventory slot layout. Returns true with a null adapter for the
+		/// vanilla layout, true with an adapter for a supported slot mod whose API is ready, and
+		/// false (fail closed) for unsupported slot mods or when a supported API is unavailable.
+		/// </summary>
+		private static bool TryResolveSlotLayout(string action, out SlotLayoutAdapter adapter, out string reason)
+		{
+			adapter = null;
+			reason = string.Empty;
+			string modName;
+			if (IsPluginLoaded(EquipmentAndQuickSlotsGuid))
+			{
+				modName = "EquipmentAndQuickSlots";
+				adapter = GetCachedAdapter(modName, SlotLayoutAdapter.TryCreateEquipmentAndQuickSlots);
+			}
+			else if (IsPluginLoaded(ExtraSlotsGuid))
+			{
+				modName = "ExtraSlots";
+				adapter = GetCachedAdapter(modName, SlotLayoutAdapter.TryCreateExtraSlots);
+			}
+			else if (TryGetLoadedSlotLayoutMod(out string unsupportedName))
+			{
+				reason = char.ToUpperInvariant(action[0]) + action.Substring(1) + " is paused while " +
+					unsupportedName + " is loaded so its extra slots stay untouched.";
+				return false;
+			}
+			else
+			{
+				return true;
+			}
+
+			if (adapter == null)
+			{
+				reason = modName + " slot API was not found or is incomplete; " + action + " was skipped.";
+				return false;
+			}
+			if (!adapter.IsSlotApiReady())
+			{
+				reason = modName + " slot layout is not ready; " + action + " was skipped.";
+				adapter = null;
+				return false;
+			}
+			return true;
+		}
+
+		private static string _cachedAdapterMod;
+		private static SlotLayoutAdapter _cachedAdapter;
+
+		// Pin eligibility is checked per grid cell on every inventory refresh, so the
+		// reflection lookup is done once per slot mod rather than per call.
+		private static SlotLayoutAdapter GetCachedAdapter(string modName, Func<SlotLayoutAdapter> create)
+		{
+			if (_cachedAdapter == null || !string.Equals(_cachedAdapterMod, modName, StringComparison.Ordinal))
+			{
+				_cachedAdapter = create();
+				_cachedAdapterMod = _cachedAdapter == null ? null : modName;
+			}
+			return _cachedAdapter;
+		}
+
 		private static bool TryGetLoadedSlotLayoutMod(out string modName)
 		{
 			modName = string.Empty;
@@ -508,28 +536,43 @@ namespace SonicChestFilters
 
 			internal int VisibleRows => InvokeInt(_getVisibleRows);
 
-			internal int InventoryWidth => InvokeInt(_getInventoryWidth);
+			// A null width getter means the slot mod keeps the inventory's own width.
+			internal int InventoryWidth => _getInventoryWidth == null ? int.MaxValue : InvokeInt(_getInventoryWidth);
 
-			internal static SlotLayoutAdapter TryCreate(out string reason)
+			internal static SlotLayoutAdapter TryCreateEquipmentAndQuickSlots()
 			{
-				reason = string.Empty;
 				Type slotsType = FindLoadedType("EquipmentAndQuickSlots.Slots");
 				if (slotsType == null)
-				{
-					reason = "EquipmentAndQuickSlots slot APIs were not found; player sorting was skipped.";
 					return null;
-				}
 
 				MethodInfo isGridPositionASlot = FindStaticMethod(slotsType, "IsGridPositionASlot", typeof(Vector2i));
 				MethodInfo isItemInSlot = FindStaticMethod(slotsType, "IsItemInSlot", typeof(ItemDrop.ItemData));
 				MethodInfo getVisibleRows = FindStaticMethod(slotsType, "get_VisibleRows");
 				MethodInfo getInventoryWidth = FindStaticMethod(slotsType, "get_InventoryWidth");
 				if (isGridPositionASlot == null || isItemInSlot == null || getVisibleRows == null || getInventoryWidth == null)
-				{
-					reason = "EquipmentAndQuickSlots slot API is incomplete; player sorting was skipped.";
 					return null;
-				}
+				return Create(isGridPositionASlot, isItemInSlot, getVisibleRows, getInventoryWidth);
+			}
 
+			internal static SlotLayoutAdapter TryCreateExtraSlots()
+			{
+				// ExtraSlots keeps the inventory width and appends its slot rows below the
+				// backpack; GetInventoryHeightPlayer is the backpack portion only.
+				Type apiType = FindLoadedType("ExtraSlots.API");
+				if (apiType == null)
+					return null;
+
+				MethodInfo isGridPositionASlot = FindStaticMethod(apiType, "IsGridPositionASlot", typeof(Vector2i));
+				MethodInfo isItemInSlot = FindStaticMethod(apiType, "IsItemInSlot", typeof(ItemDrop.ItemData));
+				MethodInfo getVisibleRows = FindStaticMethod(apiType, "GetInventoryHeightPlayer");
+				if (isGridPositionASlot == null || isItemInSlot == null || getVisibleRows == null)
+					return null;
+				return Create(isGridPositionASlot, isItemInSlot, getVisibleRows, null);
+			}
+
+			private static SlotLayoutAdapter Create(MethodInfo isGridPositionASlot, MethodInfo isItemInSlot,
+				MethodInfo getVisibleRows, MethodInfo getInventoryWidth)
+			{
 				Type favoritesType = FindLoadedType("ItemFavoriteFrameworkAPI.ItemFavorites");
 				MethodInfo isFavoritesReady = favoritesType == null ? null : FindStaticMethod(favoritesType, "IsReady");
 				MethodInfo isItemProtected = favoritesType == null ? null : FindStaticMethod(favoritesType, "IsProtected", typeof(ItemDrop.ItemData));
@@ -645,7 +688,7 @@ namespace SonicChestFilters
 
 			public override string Name => _name;
 
-			public override string Help => "Sort movable player backpack items; hotbar, equipped items, EquipmentAndQuickSlots entries, and favorited slots are protected.";
+			public override string Help => "Sort movable player backpack items; hotbar, equipped items, EquipmentAndQuickSlots/ExtraSlots entries, and favorited slots are protected.";
 
 			public override void Run(string[] args, Terminal context)
 			{

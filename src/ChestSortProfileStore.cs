@@ -11,6 +11,7 @@ namespace SonicChestFilters
 {
 	internal static class ChestSortProfileStore
 	{
+		private const string ChestIdKey = "com.sonicdm.valheim.sonicchestfilters.sort_id";
 		private static readonly Dictionary<string, SortProfile> Profiles = new Dictionary<string, SortProfile>(StringComparer.Ordinal);
 		private static string _loadedWorldId;
 		private static bool _hasLoadedWorld;
@@ -48,23 +49,38 @@ namespace SonicChestFilters
 			return !removed || Save();
 		}
 
-		internal static string GetChestId(Container chest)
+		/// <summary>
+		/// Returns the chest's persistent sort ID, stored in its own ZDO. ZDOIDs cannot be used:
+		/// Valheim renumbers every ZDO in load order each time the world loads, so a ZDOID saved
+		/// in one session points at nothing (or another chest) in the next. With
+		/// <paramref name="create"/>, a new ID is assigned when the local player owns the chest.
+		/// </summary>
+		internal static string GetChestId(Container chest, bool create = false)
 		{
 			if ((Object)(object)chest == (Object)null)
 				return null;
 
 			ZNetView view = GameAccess.Get<ZNetView>(chest, "m_nview");
-			if ((Object)(object)view != (Object)null && view.IsValid())
+			ZDO zdo = (Object)(object)view != (Object)null && view.IsValid() ? view.GetZDO() : null;
+			if (zdo != null)
 			{
-				ZDO zdo = view.GetZDO();
-				if (zdo != null && !zdo.m_uid.IsNone())
-					return zdo.m_uid.ToString();
+				string id = zdo.GetString(ChestIdKey, string.Empty);
+				if (!string.IsNullOrEmpty(id) || !create)
+					return string.IsNullOrEmpty(id) ? null : id;
+				if (view.IsOwner())
+				{
+					id = Guid.NewGuid().ToString("N");
+					zdo.Set(ChestIdKey, id);
+					return id;
+				}
 			}
+			else if (!create)
+				return null;
 
 			if (!_warnedMissingChest)
 			{
 				_warnedMissingChest = true;
-				SonicChestFiltersPlugin.ModLogger?.LogWarning("Cannot persist chest sort options because the open container has no valid ZDO ID.");
+				SonicChestFiltersPlugin.ModLogger?.LogWarning("Cannot persist chest sort options because the open container has no valid, locally owned ZDO.");
 			}
 			return null;
 		}
@@ -97,7 +113,8 @@ namespace SonicChestFilters
 				for (int i = 0; i < lines.Length; i++)
 				{
 					string[] parts = lines[i].Split('|');
-					if (parts.Length != 6 || string.IsNullOrEmpty(parts[0]))
+					// Legacy entries keyed by ZDOID ("user:id") were never stable across loads; drop them.
+					if (parts.Length != 6 || string.IsNullOrEmpty(parts[0]) || parts[0].IndexOf(':') >= 0)
 						continue;
 					if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int primary) ||
 						!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int secondary) ||

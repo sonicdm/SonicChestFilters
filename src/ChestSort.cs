@@ -29,6 +29,16 @@ namespace SonicChestFilters
 				return;
 			}
 
+			SortContainer(container);
+		}
+
+		internal static void SortContainer(Container container)
+		{
+			if ((Object)(object)container == (Object)null)
+			{
+				return;
+			}
+
 			if (!container.IsOwner())
 			{
 				Say("Cannot sort: not the chest owner.");

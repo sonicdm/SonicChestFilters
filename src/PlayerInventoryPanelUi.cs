@@ -10,7 +10,13 @@ namespace SonicChestFilters
 	{
 		private const string RootName = "SonicChestFilters_PlayerRoot";
 		private const float ToolbarButtonWidth = 84f;
+		private const string ColumnName = "SonicChestFilters_PlayerButtonColumn";
+		// Top edge of the Filter button (centre -205, height 28) relative to the panel top.
+		private const float DefaultColumnTop = -191f;
+		private const float ColumnGap = 6f;
+		private const float MaxSideBoxHeight = 150f;
 		private static GameObject _root;
+		private static RectTransform _buttonColumn;
 		private static GameObject _advancedPane;
 		private static GameObject _sortOptionsPane;
 		private static InputField _searchField;
@@ -38,6 +44,7 @@ namespace SonicChestFilters
 
 			if ((Object)(object)_root != (Object)null)
 			{
+				LayoutButtonColumn(gui);
 				return;
 			}
 
@@ -49,9 +56,20 @@ namespace SonicChestFilters
 			rootRect.offsetMin = Vector2.zero;
 			rootRect.offsetMax = Vector2.zero;
 
+			// The button column shares the root's rect so its children keep their offsets;
+			// LayoutButtonColumn slides the whole column down when other UI sits in the way.
+			GameObject columnGo = new GameObject(ColumnName, typeof(RectTransform));
+			columnGo.transform.SetParent(rootRect, false);
+			_buttonColumn = columnGo.GetComponent<RectTransform>();
+			_buttonColumn.anchorMin = Vector2.zero;
+			_buttonColumn.anchorMax = Vector2.one;
+			_buttonColumn.offsetMin = Vector2.zero;
+			_buttonColumn.offsetMax = Vector2.zero;
+			RectTransform columnRect = _buttonColumn;
+
 			GameObject buttonGo = GUIManager.Instance.CreateButton(
 				text: "Filter",
-				parent: rootRect,
+				parent: columnRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
 				position: new Vector2(42f, -205f),
@@ -69,7 +87,7 @@ namespace SonicChestFilters
 
 			GameObject sortGo = GUIManager.Instance.CreateButton(
 				text: "Sort",
-				parent: rootRect,
+				parent: columnRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
 				position: new Vector2(42f, -237f),
@@ -84,7 +102,7 @@ namespace SonicChestFilters
 
 			GameObject optionsGo = GUIManager.Instance.CreateButton(
 				text: "Options",
-				parent: rootRect,
+				parent: columnRect,
 				anchorMin: new Vector2(1f, 1f),
 				anchorMax: new Vector2(1f, 1f),
 				position: new Vector2(42f, -269f),
@@ -95,12 +113,67 @@ namespace SonicChestFilters
 				optionsGo.name = "SonicChestFilters_PlayerSortOptionsButton";
 				_sortOptionsButton = optionsGo.GetComponent<Button>();
 				_sortOptionsButton?.onClick.AddListener(ToggleSortOptionsPane);
-				_sortOptionsPane = SortOptionsPanel.Create(rootRect, new Vector2(1f, 1f), new Vector2(62f, -269f), false);
+				_sortOptionsPane = SortOptionsPanel.Create(columnRect, new Vector2(1f, 1f), new Vector2(62f, -269f), false);
 			}
 
 			CreateAdvancedPane(rootRect);
 			_root.SetActive(true);
+			LayoutButtonColumn(gui);
 			SonicChestFiltersPlugin.Debug("Player inventory filter controls created.");
+		}
+
+		/// <summary>
+		/// Keeps the button column below the armor and weight boxes. Vanilla places those
+		/// above the buttons, but inventory mods such as ExtraSlots make the player panel
+		/// taller and move them down into the column, so their real position is measured.
+		/// </summary>
+		private static void LayoutButtonColumn(InventoryGui gui)
+		{
+			if ((Object)(object)_buttonColumn == (Object)null || (Object)(object)_root == (Object)null)
+				return;
+			RectTransform rootRect = (RectTransform)_root.transform;
+			float lowestBottom = float.PositiveInfinity;
+			ConsiderSideBox(gui, gui.m_weight, rootRect, ref lowestBottom);
+			ConsiderSideBox(gui, gui.m_armor, rootRect, ref lowestBottom);
+
+			float shift = 0f;
+			if (!float.IsPositiveInfinity(lowestBottom))
+			{
+				float requiredTop = lowestBottom - rootRect.rect.yMax - ColumnGap;
+				shift = Mathf.Min(0f, requiredTop - DefaultColumnTop);
+			}
+			if (!Mathf.Approximately(_buttonColumn.offsetMax.y, shift))
+			{
+				_buttonColumn.offsetMin = new Vector2(0f, shift);
+				_buttonColumn.offsetMax = new Vector2(0f, shift);
+			}
+		}
+
+		private static void ConsiderSideBox(InventoryGui gui, TMPro.TMP_Text text, RectTransform rootRect, ref float lowestBottom)
+		{
+			if ((Object)(object)text == (Object)null || !text.gameObject.activeInHierarchy)
+				return;
+			// Measure the boxed container (background + icon + text) rather than the text alone,
+			// unless the parent is a large layout container such as the player panel itself.
+			RectTransform box = text.rectTransform;
+			RectTransform parent = box.parent as RectTransform;
+			if ((Object)(object)parent != (Object)null && (Object)(object)parent != (Object)(object)gui.m_player &&
+				parent.rect.height <= MaxSideBoxHeight)
+				box = parent;
+
+			Vector3[] corners = new Vector3[4];
+			box.GetWorldCorners(corners);
+			float bottom = float.PositiveInfinity;
+			float right = float.NegativeInfinity;
+			for (int i = 0; i < corners.Length; i++)
+			{
+				Vector3 local = rootRect.InverseTransformPoint(corners[i]);
+				bottom = Mathf.Min(bottom, local.y);
+				right = Mathf.Max(right, local.x);
+			}
+			// Only boxes hanging off the right edge of the panel share the button column.
+			if (right > rootRect.rect.xMax + 1f)
+				lowestBottom = Mathf.Min(lowestBottom, bottom);
 		}
 
 		internal static void DestroyControls()
@@ -119,6 +192,7 @@ namespace SonicChestFilters
 				Object.Destroy(_root);
 			}
 			_root = null;
+			_buttonColumn = null;
 			_advancedPane = null;
 			_sortOptionsPane = null;
 			_searchField = null;

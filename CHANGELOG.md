@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Add ExtraSlots support. Pins, player sorting, and transfers now work with ExtraSlots by reading its slot API, and stay out of its equipment, quick, food, ammo, and misc slots. Other slot-layout mods without a known API still pause these features to protect their slots.
+- Fix per-chest sort choices not surviving a reload. They were keyed by session-only object IDs, so they pointed at the wrong chest or none after a relog. Each chest now carries its own permanent sort ID. Chests customized before this version return to the default sort once; set them again and they persist.
+- Move the Filter / Sort / Options buttons below the armor and weight boxes when another mod, such as ExtraSlots, lays the player panel out so they overlap.
+
 ## 1.0.3
 
 - Add per-chest sort profiles saved per world, with Reset this chest to clear an override.

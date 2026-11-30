@@ -21,11 +21,7 @@ Build needs Valheim/BepInEx managed DLLs. Default path:
 E:\Scripts\Valheim Mods\Reqs
 ```
 
-Refresh that folder from:
-
-- Valheim Managed: `\\allan-pc\h\Games\Valheim Server\Docker\data\server\valheim_server_Data\Managed`
-- BepInEx/Harmony: `%AppData%\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\core`
-- Jötunn: `%AppData%\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\plugins\ValheimModding-Jotunn\Jotunn.dll`
+Refresh that folder with `..\tools\sync-refs.ps1` (copies from the game's Managed folder and the Gale profile; `-DryRun` previews). On a machine without the game, `-From NuGet` pulls the same pinned packages CI uses.
 
 Override with `-LibDir` on `build.ps1` / `package.ps1` / `release.ps1`.
 

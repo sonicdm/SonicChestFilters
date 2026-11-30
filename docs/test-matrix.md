@@ -75,6 +75,24 @@ Procedures stay the same across versions. Copy this section forward for a new ve
 2. **Pass:** pinned stacks accept items without moving slots; preference changes target priority for both Restock and Stack on Sort.
 3. **Fail:** pinned stacks cannot be filled or the preference has no effect.
 
+### R08 — Pins with ExtraSlots
+**Rule:** With ExtraSlots loaded, backpack slots can be pinned and its own slots are never pinned or moved.
+1. Load ExtraSlots. Open the inventory and click the 📌 on several backpack slots, then sort.
+2. **Pass:** pins toggle on backpack slots only, pinned items stay in place when sorting, and ExtraSlots equipment/quick/food/ammo/misc slots are unchanged.
+3. **Fail:** no pin controls, a pin on an ExtraSlots slot, or any ExtraSlots slot item moves.
+
+### R09 — Chest sort choices persist across relog
+**Rule:** A chest's sort fields survive leaving and re-entering the world.
+1. Change the sort fields on two chests, log out to the menu, load the same world, and open both.
+2. **Pass:** each chest still shows its own fields and sorts by them; Reset this chest returns only that chest to the defaults.
+3. **Fail:** a chest reverts to the defaults, shows another chest's fields, or loses its choice after a relog.
+
+### R10 — Inventory buttons clear the weight and armor boxes
+**Rule:** Filter / Sort / Options never cover the armor or carry weight display.
+1. Open the inventory vanilla, then again with ExtraSlots loaded.
+2. **Pass:** the buttons sit below the armor and weight boxes in both cases and still work.
+3. **Fail:** the buttons overlap the armor or weight display.
+
 ## 1.0.2
 
 | ID | Check | Result | Notes |
@@ -101,3 +119,21 @@ Procedures stay the same across versions. Copy this section forward for a new ve
 | R05 | Player sorting and pinned slots | pass | User confirmed the full in-game test pass. |
 | R06 | Per-chest, per-world sort profiles | pass | User confirmed independent profiles and reset behavior. |
 | R07 | Restock pinned targets and preference | pass | User confirmed Restock and pinned stacking behavior. |
+
+## 1.0.4
+
+| ID | Check | Result | Notes |
+| --- | --- | --- | --- |
+| S01 | BepInEx load line | pass | MCP/log run: `Sonic Chest Filters 1.0.4 loaded.` in DEV LogOutput.log after the ScriptEngine reload. |
+| S02 | No exception in Gale logs | pass | MCP/log run: DEV LogOutput.log has no exception lines at all and no error/warning from this mod. |
+| S03 | Config applies | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R01 | Filter focus without BlockInput spoof | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R02 | Localized UI strings | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R03 | Locate command ownership | pass | NCF-present half verified via MCP/log; user then reported all remaining checks pass. NCF-present half verified (mod logs "Item locate disabled: Nearby Crafting Forked is loaded", `locate` is NCF's, no crash). The without-NCF half needs a profile without NCF. |
+| R04 | Chest filter behavior smoke | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R05 | Player sorting and pinned slots | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R06 | Per-chest, per-world sort profiles | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R07 | Restock pinned targets and preference | pass | User confirmed the in-game pass on 1.0.4 (DEV). |
+| R08 | Pins with ExtraSlots | pass | User confirmed pins work with ExtraSlots loaded in DEV. |
+| R09 | Chest sort choices persist across relog | pass | User confirmed settings saved after logout/logon; MCP check sorted five themed chests by their own fields. |
+| R10 | Inventory buttons clear the weight and armor boxes | pass | User confirmed the buttons sit in the right spot with ExtraSlots loaded (1.0.4 in DEV). |

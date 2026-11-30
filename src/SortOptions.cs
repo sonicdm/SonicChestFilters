@@ -168,7 +168,7 @@ namespace SonicChestFilters
 
 		private static void SaveChestProfile(Container chest, SortProfile profile)
 		{
-			ChestSortProfileStore.Set(ChestSortProfileStore.GetChestId(chest), profile, GetDefaultChestProfile());
+			ChestSortProfileStore.Set(ChestSortProfileStore.GetChestId(chest, create: true), profile, GetDefaultChestProfile());
 		}
 
 		internal static void ResetPlayer()

@@ -17,7 +17,7 @@ Spend less time searching storage and rearranging your gear. Sonic Chest Filters
 
 Install **BepInExPack Valheim**, **Jötunn**, and **Sonic Chest Filters** through your mod manager. Open your inventory or a chest to use the Filter, Sort, Options, Quick Stack, and Restock controls.
 
-Sorting a chest requires ownership and is unavailable while you are dragging an item. Player sorting leaves equipped gear, hotbar items, quick slots, protected slots, and pinned slots in place.
+Sorting a chest requires ownership and is unavailable while you are dragging an item. Player sorting leaves equipped gear, hotbar items, quick slots, protected slots, and pinned slots in place. Works with ExtraSlots and EquipmentAndQuickSlots; other slot-layout mods pause pinning and player sorting so their slots stay untouched.
 
 When **Nearby Crafting Forked** is installed, use its `nearby` or `locate` command. Sonic Chest Filters skips registering its own `locate` command to avoid a conflict; its inventory and chest features continue to work.
 
@@ -34,4 +34,4 @@ Pins are stored per character under `BepInEx/config/SonicChestFilters/Pins`. Che
 
 ---
 
-**SonicDM** · Version **1.0.3**
+**SonicDM** · Version **1.0.4**
